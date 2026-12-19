@@ -5,7 +5,7 @@ description = "Local-first video editing engine behind the itsdonebro MCP server
 requires-python = ">=3.10"
 license = "Apache-2.0"
 dependencies = [
-    "pillow>=10",
+    "pillow>=12.3.0",
     "pydantic>=2",
 ]
 
