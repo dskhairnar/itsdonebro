@@ -1,0 +1,65 @@
+name: website-deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/website/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".github/workflows/website-deploy.yml"]
+  pull_request:
+    paths: ["apps/website/**", "pnpm-lock.yaml", ".github/workflows/website-deploy.yml"]
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  deploy-preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install
+      - name: Pull Vercel env (preview)
+        working-directory: apps/website
+        run: pnpm dlx vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Build
+        working-directory: apps/website
+        run: pnpm dlx vercel build --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy preview
+        working-directory: apps/website
+        id: deploy
+        run: |
+          url=$(pnpm dlx vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }})
+          echo "preview_url=$url" >> "$GITHUB_OUTPUT"
+      - name: Comment preview URL
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `Website preview: ${{ steps.deploy.outputs.preview_url }}`
+            })
+
+  deploy-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install
+      - name: Pull Vercel env (production)
+        working-directory: apps/website
+        run: pnpm dlx vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Build
+        working-directory: apps/website
+        run: pnpm dlx vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Deploy production
+        working-directory: apps/website
+        run: pnpm dlx vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
