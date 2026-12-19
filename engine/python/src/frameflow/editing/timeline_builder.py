@@ -12,7 +12,7 @@ def build(cuts: list[dict], timeline_id: str, fps: int = 30,
         clips.append({
             "clip_id": f"{c['n']:03d}_{c['slug']}",
             "source": c["src"], "in_s": c["in_s"], "out_s": c["out_s"],
-            "flip": c["flip"], "brighten": c["brighten"],
+            "flip": c["flip"], "rotate": c.get("rotate", 0), "brighten": c["brighten"],
             "slug": c["slug"],
             "chapter": ({"time": c["chapter"][0], "title": c["chapter"][1]}
                         if c.get("chapter") else None),

@@ -72,3 +72,14 @@ test("usage meter aggregates per tool and persists per project", async () => {
   assert.equal(r.out_tokens, 110);
   assert.equal(usageReport().calls, 3);
 });
+
+test("jsonArg saves inline JSON in the project and passes paths through", async () => {
+  const { jsonArg } = await import("./jsonarg.js");
+  const { readFileSync } = await import("node:fs");
+  const { p } = proj();
+  const dest = jsonArg(p, ' {"blocks": []}', "edit_plan.json");
+  assert.equal(dest, join(p, "edit_plan.json"));
+  assert.deepEqual(JSON.parse(readFileSync(dest, "utf8")), { blocks: [] });
+  assert.equal(jsonArg(p, "/some/plan.json", "edit_plan.json"), "/some/plan.json");
+  assert.throws(() => jsonArg(p, "{bad", "edit_plan.json"), /invalid/);
+});
