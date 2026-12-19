@@ -1,0 +1,10 @@
+{
+  "blocks": [
+    {"src": "VID_morning.mp4", "flip": false, "brighten": true,
+     "ranges": [[45.0, 75.0]], "slug": "wake-up",
+     "chapter": ["10:45 AM", "late start"], "title": true},
+    {"src": "VID_desk.mp4", "ranges": [[10.0, 60.0]], "slug": "work",
+     "chapter": ["11:30 AM", "deep work"], "title": true}
+  ],
+  "endcard": true
+}

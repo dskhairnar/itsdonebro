@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itsdonebro/schemas/clip.json",
+  "title": "Source clip record",
+  "type": "object",
+  "required": ["clip_id", "file", "duration_s"],
+  "properties": {
+    "clip_id": { "type": "string" },
+    "file": { "type": "string" },
+    "duration_s": { "type": "number" },
+    "resolution": { "type": "string" },
+    "fps": { "type": "number" },
+    "rotation_tag": { "type": "integer" },
+    "flip_required": { "type": "boolean", "default": false },
+    "md5": { "type": "string" },
+    "duplicate_of": { "type": ["string", "null"] },
+    "transcript": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start": { "type": "number" },
+          "end": { "type": "number" },
+          "text": { "type": "string" }
+        }
+      }
+    },
+    "scenes": { "type": "array", "items": { "type": "number" } },
+    "quality": {
+      "type": "object",
+      "properties": {
+        "too_dark": { "type": "boolean" },
+        "too_shaky": { "type": "boolean" },
+        "silent": { "type": "boolean" }
+      }
+    },
+    "notes": { "type": "string" }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itsdonebro/schemas/timeline.json",
+  "title": "Edit timeline",
+  "type": "object",
+  "required": ["timeline_id", "clips"],
+  "properties": {
+    "timeline_id": { "type": "string" },
+    "fps": { "type": "integer", "default": 30 },
+    "resolution": { "type": "string", "default": "1920x1080" },
+    "clips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["clip_id", "in_s", "out_s"],
+        "properties": {
+          "clip_id": { "type": "string" },
+          "source": { "type": "string" },
+          "in_s": { "type": "number" },
+          "out_s": { "type": "number" },
+          "flip": { "type": "boolean", "default": false },
+          "brighten": { "type": "boolean", "default": false },
+          "slug": { "type": "string" },
+          "chapter": {
+            "type": ["object", "null"],
+            "properties": {
+              "time": { "type": "string" },
+              "title": { "type": "string" }
+            }
+          },
+          "transition_in": {
+            "type": ["object", "null"],
+            "properties": {
+              "type": { "type": "string", "enum": ["fade", "none"] },
+              "duration_s": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "music": {
+      "type": ["object", "null"],
+      "properties": {
+        "tracks": { "type": "array", "items": { "type": "string" } },
+        "volume": { "type": "number", "default": 0.35 },
+        "duck": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}

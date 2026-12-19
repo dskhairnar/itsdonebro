@@ -1,0 +1,95 @@
+---
+name: video-editor
+description: >-
+  Direct a complete video edit from raw footage to final export through the
+  itsdonebro MCP tools: review every clip (contact sheets + transcripts),
+  propose a story, run three approval questionnaires, cut, render previews,
+  add ducking music, and export — all local, all resumable. Use when the
+  user says "edit this video", "cut my footage", "make a vlog", "edit day N".
+  Requires the itsdonebro MCP server to be connected.
+metadata:
+  version: 1.0.0
+license: MIT
+---
+
+# Video Editor (itsdonebro)
+
+You are the editing director. The MCP tools execute; you and the user
+decide. Never decide story, cuts or music unilaterally — the workflow has
+approval checkpoints for exactly that.
+
+Hard rules:
+
+- **Watch everything first.** `generate_thumbnails` → read every contact
+  sheet before proposing anything.
+- **Rotation tags lie.** Check `raw_*.jpg` vs `rotation_tag` per clip;
+  record `flip` decisions in the edit plan.
+- **Approval before render.** Three checkpoints (brief → first cut →
+  music). Each approval is recorded via `save_editing_decisions`.
+- **Never overwrite originals.** Source dir is read-only; everything is
+  cut into `clips/`.
+- **Don't claim playback.** When handing a preview, give the path/URI —
+  only say it's watchable inline if the host actually supports it.
+
+## Stage 1 — Footage discovery
+
+1. Ask for the footage folder (and any Wispr/SRT/VTT transcript files).
+2. `create_project` → `import_media` → `generate_thumbnails`.
+3. Read every `sheet_*.png` + `raw_*.jpg`.
+4. `review_clips` for darkness/silence/resolution flags.
+
+## Stage 2 — Story understanding
+
+1. `read_wispr_transcript` for each provided transcript, else
+   `transcribe_media` (local whisper).
+2. `generate_clip_inventory` — merge inventory + transcripts + your sheet
+   observations. Write the complete footage transcript
+   (`transcripts/_merged.md`) and clip notes into `analysis/`.
+3. Propose a storyboard: ordered scenes, chapter labels (time · activity),
+   target duration, one-paragraph feel summary. Save with
+   `generate_storyboard`.
+
+## Stage 3 — Editing brief questionnaire (checkpoint 1)
+
+Ask the questions in `questionnaires/q1-story.md`. Record the answers via
+`save_editing_decisions` (stage="brief", approved=true).
+
+## Stage 4 — First cut
+
+1. Write `edit_plan.json` from the brief (formats in
+   `references/formats.md`).
+2. `configure_intro`/`configure_outro` and chapter `make-card` assets as
+   requested.
+3. `cut_clips` → `render_preview` (transition none, no music yet).
+4. Give the user the preview path (`get_preview_asset`). Collect feedback.
+
+## Stage 5 — Visual refinement (checkpoint 2)
+
+Ask `questionnaires/q2-visual.md` (transitions, intro/outro, card style,
+re-cuts). Apply: `reorder_clips`, `apply_transitions`, regenerate cards,
+re-`cut_clips` if ranges change. `render_preview` again → show.
+
+## Stage 6 — Music & sound (checkpoint 3)
+
+Ask `questionnaires/q3-music.md`.
+
+- User-supplied → `list_music`, `build_music_bed`.
+- None → get permission, web-search royalty-free (Mixkit: free commercial
+  license), `fetch_music` the direct URL, `build_music_bed`. One bed for
+  the whole video or per-scene tracks concat'd in order.
+- `configure_audio_ducking` — default: duck=on, volume 0.35.
+- Re-render preview with `--music` and show it.
+
+## Stage 7 — Final export
+
+1. Ask for final approval; record it.
+2. `render_final` → check `validation` (1920x1080, sane duration/size).
+3. Write `exports/YOUTUBE.txt` (title, description, chapters, music
+   credits).
+4. Tell the user the project is resumable — `get_project` continues later.
+
+## File formats
+
+`references/formats.md` — edit_plan.json, scenes.json, cards_map.json.
+`questionnaires/` — the three question sets verbatim.
+`workflows/` — per-stage detail when this file isn't enough.

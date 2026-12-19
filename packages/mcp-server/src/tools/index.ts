@@ -1,0 +1,379 @@
+import { z } from "zod";
+import { frameflow, insideProject } from "../engine.js";
+
+/**
+ * Tool registry — every tool maps to a fixed frameflow subcommand.
+ * The agent never gets a shell; it gets structured editing operations.
+ * Long renders return a job handle for `get_preview_status`-style polling.
+ */
+
+export interface ToolDef {
+  name: string;
+  description: string;
+  schema: z.ZodRawShape;
+  run: (args: Record<string, unknown>) => Promise<unknown>;
+}
+
+const projectArg = {
+  project_dir: z.string().describe("Absolute path to the project directory (contains project.json)"),
+};
+
+export const tools: ToolDef[] = [
+  // ── Project ────────────────────────────────────────────────────────────
+  {
+    name: "create_project",
+    description: "Create a resumable editing project for a folder of source footage. Returns the manifest (project_id, dirs). Call first.",
+    schema: {
+      name: z.string(),
+      source_dir: z.string().describe("Folder containing the raw footage"),
+      workdir: z.string().describe("Where to create the project directory"),
+    },
+    run: (a) => frameflow(["create-project", a.name as string, "--source", a.source_dir as string, "--workdir", a.workdir as string]),
+  },
+  {
+    name: "get_project",
+    description: "Load a project manifest — resumable state: status, dirs, recorded decisions.",
+    schema: { ...projectArg },
+    run: (a) => frameflow(["get-project", a.project_dir as string]),
+  },
+  {
+    name: "get_project_status",
+    description: "Current pipeline stage and recorded user approvals for a project.",
+    schema: { ...projectArg },
+    run: async (a) => {
+      const m = (await frameflow(["get-project", a.project_dir as string])) as Record<string, unknown>;
+      return { status: m.status, decisions: m.decisions ?? [] };
+    },
+  },
+
+  // ── Media ──────────────────────────────────────────────────────────────
+  {
+    name: "import_media",
+    description: "Scan the project's source folder: probe every clip, md5-dedupe, write analysis/media_inventory.json.",
+    schema: { ...projectArg },
+    run: (a) => frameflow(["inspect-media", a.project_dir as string]),
+  },
+  {
+    name: "inspect_media",
+    description: "Alias of import_media — returns the clip inventory (durations, resolution, rotation tags, duplicates).",
+    schema: { ...projectArg },
+    run: (a) => frameflow(["inspect-media", a.project_dir as string]),
+  },
+  {
+    name: "generate_thumbnails",
+    description: "Generate contact sheets + raw orientation frames for every unique clip — the agent 'watches' footage by reading these.",
+    schema: { ...projectArg },
+    run: (a) => frameflow(["thumbnails", a.project_dir as string]),
+  },
+  {
+    name: "get_contact_sheet",
+    description: "Paths to a clip's contact sheet and raw orientation frame for visual review.",
+    schema: { ...projectArg, clip_name: z.string().describe("Source filename, e.g. VID....mp4") },
+    run: async (a) => {
+      const name = (a.clip_name as string).replace(/\.\w+$/, "").replace(/[ ()]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+      const dir = insideProject(a.project_dir as string, "analysis", "sheets");
+      return { sheet: `${dir}/sheet_${name}.png`, raw: `${dir}/raw_${name}.jpg` };
+    },
+  },
+
+  // ── Transcription ──────────────────────────────────────────────────────
+  {
+    name: "read_wispr_transcript",
+    description: "Import an exported Wispr/SRT/VTT/JSON transcript file into the project's transcripts dir.",
+    schema: {
+      file: z.string().describe("Absolute path to the transcript file"),
+      project_dir: z.string(),
+      out_name: z.string().describe("Output name inside transcripts/, e.g. clip1.txt"),
+    },
+    run: async (a) => {
+      const out = insideProject(a.project_dir as string, "transcripts", a.out_name as string);
+      return frameflow(["read-transcript", a.file as string, "--out", out]);
+    },
+  },
+  {
+    name: "transcribe_media",
+    description: "Transcribe all unique source clips locally with faster-whisper (needs 'frameflow[transcribe]').",
+    schema: {
+      ...projectArg,
+      model: z.string().default("small"),
+      language: z.string().optional(),
+    },
+    run: (a) => {
+      const args = ["transcribe", a.project_dir as string, "--model", a.model as string];
+      if (a.language) args.push("--lang", a.language as string);
+      return frameflow(args);
+    },
+  },
+  {
+    name: "get_transcript",
+    description: "Read a clip's transcript file from the project's transcripts dir.",
+    schema: { ...projectArg, name: z.string() },
+    run: async (a) => {
+      const { readFile } = await import("node:fs/promises");
+      const p = insideProject(a.project_dir as string, "transcripts", a.name as string);
+      return { transcript: await readFile(p, "utf8") };
+    },
+  },
+
+  // ── Review ─────────────────────────────────────────────────────────────
+  {
+    name: "review_clips",
+    description: "Run automated quality checks (darkness, silence, resolution) and write analysis/review_report.{json,md}.",
+    schema: { ...projectArg },
+    run: (a) => frameflow(["review", a.project_dir as string]),
+  },
+  {
+    name: "generate_clip_inventory",
+    description: "Read the full clip inventory + review report the agent uses to propose the story.",
+    schema: { ...projectArg },
+    run: async (a) => {
+      const { readFile } = await import("node:fs/promises");
+      const p = insideProject(a.project_dir as string, "analysis", "media_inventory.json");
+      return JSON.parse(await readFile(p, "utf8"));
+    },
+  },
+
+  // ── Planning ───────────────────────────────────────────────────────────
+  {
+    name: "generate_storyboard",
+    description: "Save the agent-proposed scene arrangement (scenes.json) to analysis/storyboard.json and record it as a decision.",
+    schema: {
+      ...projectArg,
+      scenes_json: z.string().describe("Path to scenes JSON written by the agent"),
+    },
+    run: (a) => frameflow(["storyboard", a.project_dir as string, "--scenes", a.scenes_json as string]),
+  },
+  {
+    name: "save_editing_decisions",
+    description: "Record an approved user decision (questionnaire answers, re-cut notes) into the project manifest.",
+    schema: {
+      ...projectArg,
+      stage: z.string(),
+      decision: z.string().describe("JSON string of the decision payload"),
+      approved: z.boolean().default(false),
+    },
+    run: async (a) => {
+      const { readFile, writeFile } = await import("node:fs/promises");
+      const pj = insideProject(a.project_dir as string, "project.json");
+      const m = JSON.parse(await readFile(pj, "utf8"));
+      m.decisions = m.decisions ?? [];
+      m.decisions.push({
+        stage: a.stage, decision: JSON.parse(a.decision as string),
+        approved: a.approved, at: new Date().toISOString(),
+      });
+      await writeFile(pj, JSON.stringify(m, null, 2));
+      return { recorded: true, count: m.decisions.length };
+    },
+  },
+
+  // ── Editing ────────────────────────────────────────────────────────────
+  {
+    name: "cut_clips",
+    description: "Cut the APPROVED ranges (edit_plan.json) into normalized clips + timeline/draft_NN.json. Never overwrites originals.",
+    schema: {
+      ...projectArg,
+      plan_json: z.string().describe("Path to the approved edit plan JSON"),
+    },
+    run: (a) => frameflow(["cut", a.project_dir as string, "--plan", a.plan_json as string]),
+  },
+  {
+    name: "assemble_timeline",
+    description: "Read the latest timeline draft (ordered clips + chapters).",
+    schema: { ...projectArg },
+    run: async (a) => {
+      const { readdir, readFile } = await import("node:fs/promises");
+      const dir = insideProject(a.project_dir as string, "timeline");
+      const drafts = (await readdir(dir)).filter((f) => f.startsWith("draft_")).sort();
+      if (!drafts.length) return { error: "no timeline drafts yet — run cut_clips" };
+      return JSON.parse(await readFile(`${dir}/${drafts[drafts.length - 1]}`, "utf8"));
+    },
+  },
+  {
+    name: "reorder_clips",
+    description: "Apply a new clip order to the latest timeline draft (agent passes the new sequence of clip_ids).",
+    schema: { ...projectArg, order: z.array(z.string()) },
+    run: async (a) => {
+      const { readdir, readFile, writeFile } = await import("node:fs/promises");
+      const dir = insideProject(a.project_dir as string, "timeline");
+      const drafts = (await readdir(dir)).filter((f) => f.startsWith("draft_")).sort();
+      const latest = drafts[drafts.length - 1];
+      const tl = JSON.parse(await readFile(`${dir}/${latest}`, "utf8"));
+      const order = a.order as string[];
+      const byId = new Map(tl.clips.map((c: Record<string, string>) => [c.clip_id, c]));
+      tl.clips = order.map((id) => {
+        const c = byId.get(id);
+        if (!c) throw new Error(`unknown clip_id ${id}`);
+        return c;
+      });
+      const next = `draft_${String(drafts.length + 1).padStart(2, "0")}.json`;
+      tl.timeline_id = next.replace(".json", "");
+      await writeFile(`${dir}/${next}`, JSON.stringify(tl, null, 2));
+      return { timeline: `${dir}/${next}`, clips: tl.clips.length };
+    },
+  },
+
+  // ── Transitions ────────────────────────────────────────────────────────
+  {
+    name: "apply_transitions",
+    description: "Set a transition on the latest timeline (currently 'fade' or 'none' between all clips).",
+    schema: {
+      ...projectArg,
+      transition: z.enum(["none", "fade"]),
+      duration_s: z.number().default(0.4),
+    },
+    run: async (a) => {
+      const { readdir, readFile, writeFile } = await import("node:fs/promises");
+      const dir = insideProject(a.project_dir as string, "timeline");
+      const drafts = (await readdir(dir)).filter((f) => f.startsWith("draft_")).sort();
+      const latest = drafts[drafts.length - 1];
+      const tl = JSON.parse(await readFile(`${dir}/${latest}`, "utf8"));
+      tl.transition = { type: a.transition, duration_s: a.duration_s };
+      await writeFile(`${dir}/${latest}`, JSON.stringify(tl, null, 2));
+      return { applied: a.transition, timeline: `${dir}/${latest}` };
+    },
+  },
+  {
+    name: "configure_intro",
+    description: "Generate the intro card PNG (assets/intro.png) — big title + subtitle line.",
+    schema: {
+      ...projectArg,
+      title: z.string(), subtitle: z.string(),
+      style: z.enum(["minimal", "poppins"]).default("minimal"),
+    },
+    run: async (a) => {
+      const out = insideProject(a.project_dir as string, "assets", "intro.png");
+      return frameflow(["make-card", "--type", "intro", "--title", a.title as string,
+        "--sub", a.subtitle as string, "--style", a.style as string, "--out", out]);
+    },
+  },
+  {
+    name: "configure_outro",
+    description: "Generate the endcard PNG (assets/endcard.png).",
+    schema: {
+      ...projectArg,
+      title: z.string(), subtitle: z.string().default(""),
+      style: z.enum(["minimal", "poppins"]).default("minimal"),
+    },
+    run: async (a) => {
+      const out = insideProject(a.project_dir as string, "assets", "endcard.png");
+      return frameflow(["make-card", "--type", "endcard", "--title", a.title as string,
+        "--sub", a.subtitle as string, "--style", a.style as string, "--out", out]);
+    },
+  },
+
+  // ── Audio / music ──────────────────────────────────────────────────────
+  {
+    name: "list_music",
+    description: "List audio files in a folder (user-supplied music).",
+    schema: { dir: z.string() },
+    run: (a) => frameflow(["music-list", a.dir as string]),
+  },
+  {
+    name: "fetch_music",
+    description: "Download a direct audio URL the agent found (e.g. a Mixkit mp3 link) after confirming the license.",
+    schema: { url: z.string(), out: z.string() },
+    run: (a) => frameflow(["music-fetch", a.url as string, "--out", a.out as string]),
+  },
+  {
+    name: "build_music_bed",
+    description: "Normalize + concat tracks into a looped music bed trimmed to the timeline length.",
+    schema: {
+      files: z.array(z.string()), duration_s: z.number(), out: z.string(),
+    },
+    run: (a) => frameflow(["music-bed", ...(a.files as string[]), "--dur", String(a.duration_s), "--out", a.out as string]),
+  },
+  {
+    name: "configure_audio_ducking",
+    description: "Store music ducking config on the timeline (level, duck on/off).",
+    schema: {
+      ...projectArg,
+      volume: z.number().min(0).max(1).default(0.35),
+      duck: z.boolean().default(true),
+    },
+    run: async (a) => {
+      const { readdir, readFile, writeFile } = await import("node:fs/promises");
+      const dir = insideProject(a.project_dir as string, "timeline");
+      const drafts = (await readdir(dir)).filter((f) => f.startsWith("draft_")).sort();
+      const latest = drafts[drafts.length - 1];
+      const tl = JSON.parse(await readFile(`${dir}/${latest}`, "utf8"));
+      tl.music = { ...(tl.music ?? {}), volume: a.volume, duck: a.duck };
+      await writeFile(`${dir}/${latest}`, JSON.stringify(tl, null, 2));
+      return { music: tl.music };
+    },
+  },
+
+  // ── Preview / export ───────────────────────────────────────────────────
+  {
+    name: "render_preview",
+    description: "Render preview.mp4 into previews/ — concat + baked cards + optional transitions + ducked music.",
+    schema: {
+      ...projectArg,
+      transition: z.enum(["none", "fade"]).default("none"),
+      music: z.string().optional(),
+      music_vol: z.number().default(0.35),
+      duck: z.boolean().default(true),
+      cards_json: z.string().optional(),
+      intro: z.boolean().default(false),
+      out: z.string().optional(),
+    },
+    run: (a) => {
+      const args = ["render", a.project_dir as string,
+        "--transition", a.transition as string,
+        "--music-vol", String(a.music_vol)];
+      if (a.music) args.push("--music", a.music as string);
+      if (!a.duck) args.push("--no-duck");
+      if (a.cards_json) args.push("--cards", a.cards_json as string);
+      if (a.intro) args.push("--intro");
+      if (a.out) args.push("--out", a.out as string);
+      return frameflow(args);
+    },
+  },
+  {
+    name: "get_preview_status",
+    description: "Poll a render job's progress (for async submissions).",
+    schema: { ...projectArg, job_id: z.string() },
+    run: (a) => frameflow(["render-status", a.project_dir as string, a.job_id as string]),
+  },
+  {
+    name: "get_preview_asset",
+    description: "Return the preview mp4 path plus a file:// URI fallback for hosts without inline video.",
+    schema: { ...projectArg, name: z.string().default("preview.mp4") },
+    run: async (a) => {
+      const p = insideProject(a.project_dir as string, "previews", a.name as string);
+      return { path: p, file_uri: `file://${p}` };
+    },
+  },
+  {
+    name: "render_final",
+    description: "Render the final export to exports/ after user approval, then validate it.",
+    schema: {
+      ...projectArg,
+      out_name: z.string().default("final.mp4"),
+      transition: z.enum(["none", "fade"]).default("none"),
+      music: z.string().optional(),
+      music_vol: z.number().default(0.35),
+      duck: z.boolean().default(true),
+      cards_json: z.string().optional(),
+      intro: z.boolean().default(false),
+    },
+    run: async (a) => {
+      const out = insideProject(a.project_dir as string, "exports", a.out_name as string);
+      const args = ["render", a.project_dir as string,
+        "--transition", a.transition as string,
+        "--music-vol", String(a.music_vol), "--out", out];
+      if (a.music) args.push("--music", a.music as string);
+      if (!a.duck) args.push("--no-duck");
+      if (a.cards_json) args.push("--cards", a.cards_json as string);
+      if (a.intro) args.push("--intro");
+      const r = await frameflow(args);
+      const v = await frameflow(["validate-export", out]);
+      return { render: r, validation: v };
+    },
+  },
+  {
+    name: "get_export_status",
+    description: "Validate a rendered export (duration, resolution, size).",
+    schema: { file: z.string() },
+    run: (a) => frameflow(["validate-export", a.file as string]),
+  },
+];

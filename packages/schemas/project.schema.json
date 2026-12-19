@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itsdonebro/schemas/project.json",
+  "title": "FrameFlow project manifest",
+  "type": "object",
+  "required": ["project_id", "name", "created_at", "source_dir", "status"],
+  "properties": {
+    "project_id": { "type": "string" },
+    "name": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "source_dir": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["created", "reviewed", "briefed", "cut", "refined", "scored", "exported"]
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["stage", "decision", "at"],
+        "properties": {
+          "stage": { "type": "string" },
+          "decision": {},
+          "approved": { "type": "boolean", "default": false },
+          "at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "transcripts_dir": { "type": "string" },
+    "analysis_dir": { "type": "string" },
+    "timeline_dir": { "type": "string" },
+    "assets_dir": { "type": "string" },
+    "previews_dir": { "type": "string" },
+    "exports_dir": { "type": "string" }
+  }
+}

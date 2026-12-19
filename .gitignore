@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+.turbo/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+*.log
+_sheets/
+_audio/
+_labeled/
+_previews/
+exports/
+coverage/
