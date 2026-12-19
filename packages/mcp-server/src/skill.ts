@@ -38,5 +38,6 @@ Before starting any editing session, call get_editing_guide with file "SKILL.md"
 - Never decide story, cuts or music alone — there are three user approval checkpoints (story, first cut, music). Record each approval with save_editing_decisions.
 - Source footage is read-only; everything is written inside the project directory.
 - Start with create_project, then import_media, then analyze_media/get_project_summary. Drill into clips only when needed.
+- Keep token use low: summaries before details, excerpts over full transcripts. get_token_usage reports what tool calls have cost; share its summary at the end of an edit.
 - The first tool call may take a minute while the local engine installs; transcription downloads a speech model on first use.
 - If something fails with a missing dependency, call doctor and show the user the fix it suggests.`;

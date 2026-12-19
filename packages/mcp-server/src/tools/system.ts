@@ -3,8 +3,15 @@ import { checkPrereqs, engineStatus, ensureEngine } from "../bootstrap.js";
 import { readSkillFile, skillFiles } from "../skill.js";
 import { PKG_VERSION } from "../paths.js";
 import type { ToolDef } from "./index.js";
+import { usageReport } from "../usage.js";
 
 export const systemTools: ToolDef[] = [
+  {
+    name: "get_token_usage",
+    description: "Estimated tokens itsdonebro tool calls have added to your context: total, per tool, heaviest calls. Pass project_dir for the whole project across sessions; omit for this session. Show the summary to the user at the end of an edit. Fewer tokens is better.",
+    schema: { project_dir: z.string().optional() },
+    run: async (a) => usageReport(a.project_dir as string | undefined),
+  },
   {
     name: "doctor",
     description: "Check local prerequisites (ffmpeg, ffprobe, Python/uv) and the managed engine install. Call when a tool fails with a missing dependency; show the user any 'fix' commands.",

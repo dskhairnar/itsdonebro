@@ -49,6 +49,9 @@ const summary = JSON.parse(await call("get_project_summary", { project_dir }));
 if (!(summary.video_count >= 1)) { failed = true; console.log("FAIL summary has no clips"); }
 await call("get_project", { project_dir: join(workdir, "does-not-exist") }, { expectError: true });
 
+const usage = JSON.parse(await call("get_token_usage", { project_dir }));
+console.log(`token usage: ~${usage.total_tokens} tokens over ${usage.calls} calls (top: ${usage.by_tool.slice(0, 3).map((t) => `${t.tool} ${t.total}`).join(", ")})`);
+
 await client.close();
 console.log(failed ? "e2e FAILED" : `e2e passed in ${Math.round((Date.now() - t0) / 1000)} s`);
 process.exit(failed ? 1 : 0);

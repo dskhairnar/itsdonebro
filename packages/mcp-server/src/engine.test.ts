@@ -58,3 +58,17 @@ test("engineError surfaces the final traceback line", () => {
   assert.match(msg, /^engine summary failed: FileNotFoundError: no such project/);
   assert.match(engineError("x", { message: "", code: "ENOENT" }), /doctor/);
 });
+
+test("usage meter aggregates per tool and persists per project", async () => {
+  const { recordUsage, usageReport } = await import("./usage.js");
+  const { p } = proj();
+  mkdirSync(join(p, "logs"));
+  recordUsage("get_project_summary", { project_dir: p }, "x".repeat(400));
+  recordUsage("get_clip_details", { project_dir: p }, "x".repeat(40));
+  recordUsage("doctor", {}, "x".repeat(8));
+  const r = usageReport(p);
+  assert.equal(r.calls, 2);
+  assert.equal(r.by_tool[0].tool, "get_project_summary");
+  assert.equal(r.out_tokens, 110);
+  assert.equal(usageReport().calls, 3);
+});

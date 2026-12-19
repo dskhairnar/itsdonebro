@@ -10,7 +10,9 @@ overrides that.
 ```
 
 Extra tools beyond editing: `doctor` (prerequisite check), `setup_engine`
-(eager install) and `get_editing_guide` (the bundled skill).
+(eager install), `get_editing_guide` (the bundled skill) and
+`get_token_usage` (estimated tokens tool calls added to the agent's context,
+logged per project in `logs/token_usage.jsonl`).
 
 Security notes:
 - Only fixed subcommands are allowed (allowlist in `src/engine.ts`).
