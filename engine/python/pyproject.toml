@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-transcribe = ["faster-whisper>=1"]
+transcribe = ["faster-whisper>=1.2.1"]
 scenes = ["scenedetect[opencv]>=0.6"]
 dev = ["pytest>=8"]
 
