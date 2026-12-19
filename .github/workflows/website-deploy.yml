@@ -23,13 +23,10 @@ jobs:
         with: { node-version: 20, cache: pnpm }
       - run: pnpm install
       - name: Pull Vercel env (preview)
-        working-directory: apps/website
         run: pnpm dlx vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
       - name: Build
-        working-directory: apps/website
         run: pnpm dlx vercel build --token=${{ secrets.VERCEL_TOKEN }}
       - name: Deploy preview
-        working-directory: apps/website
         id: deploy
         run: |
           url=$(pnpm dlx vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }})
@@ -55,11 +52,8 @@ jobs:
         with: { node-version: 20, cache: pnpm }
       - run: pnpm install
       - name: Pull Vercel env (production)
-        working-directory: apps/website
         run: pnpm dlx vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
       - name: Build
-        working-directory: apps/website
         run: pnpm dlx vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
       - name: Deploy production
-        working-directory: apps/website
         run: pnpm dlx vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
