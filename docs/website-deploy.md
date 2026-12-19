@@ -8,8 +8,9 @@
 ## One-time setup
 
 ```bash
-cd apps/website
+# from the repo root (not apps/website)
 pnpm dlx vercel link           # creates .vercel/project.json with IDs
+# then in Vercel project settings set Root Directory = apps/website
 ```
 
 Then add GitHub repo secrets:
