@@ -7,6 +7,10 @@ on:
   pull_request:
     paths: ["apps/website/**", "pnpm-lock.yaml", ".github/workflows/website-deploy.yml"]
 
+permissions:
+  contents: read
+  pull-requests: write # preview URL comment
+
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
   VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
