@@ -13,3 +13,4 @@ _labeled/
 _previews/
 exports/
 coverage/
+.vercel
