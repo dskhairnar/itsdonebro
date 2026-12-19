@@ -22,6 +22,7 @@ await client.connect(new StdioClientTransport({
   command: process.platform === "win32" ? "npx.cmd" : "npx",
   args: ["-y", `--package=${tgz}`, "itsdonebro"],
   stderr: "inherit",
+  env: { ...process.env }, // the SDK forwards only a safe subset by default
 }));
 const { tools } = await client.listTools();
 console.log(`connected in ${Date.now() - t0} ms — ${tools.length} tools`);
