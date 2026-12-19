@@ -5,8 +5,29 @@ Free Music Archive / Pixabay / Jamendo once API terms are verified.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
+
+USER_AGENT = "itsdonebro-frameflow (+https://github.com/dskhairnar/itsdonebro)"
+
+# Fields recorded for every fetched track. license_name and license_url are
+# mandatory: the engine refuses to download music without them, so every
+# track in a project can be traced back to the terms it was used under.
+REQUIRED_LICENSE_FIELDS = ("license_name", "license_url")
+
+
+def license_sidecar(audio: Path) -> Path:
+    return audio.with_name(audio.name + ".license.json")
+
+
+def read_license(audio: Path) -> dict | None:
+    try:
+        return json.loads(license_sidecar(Path(audio)).read_text())
+    except (OSError, ValueError):
+        return None
 
 
 class MusicProvider:
@@ -54,17 +75,44 @@ class LocalLibrary(MusicProvider):
 
 
 class DirectURL(MusicProvider):
-    """Fetch a direct audio URL the agent found (e.g. a Mixkit mp3 link)."""
+    """Fetch a direct audio URL the agent found, with its license recorded.
+
+    Licenses are per track, never per website: a site that offers some
+    free tracks may restrict others. The caller must supply the license
+    name and URL it verified for this specific track.
+    """
     name = "direct-url"
 
-    def download(self, url: str, destination) -> Path:
+    def download(self, url: str, destination, license: dict | None = None) -> Path:
+        lic = dict(license or {})
+        missing = [k for k in REQUIRED_LICENSE_FIELDS if not lic.get(k)]
+        if missing:
+            raise ValueError(
+                "refusing to fetch music without a verified license: missing "
+                + ", ".join(missing)
+                + ". Check the specific track's license page first."
+            )
         dst = Path(destination)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=60) as r:
-            dst.write_bytes(r.read())
+            data = r.read()
+        dst.write_bytes(data)
+        record = {
+            "track_id": lic.get("track_id") or dst.stem,
+            "provider": lic.get("provider") or "unknown",
+            "source_url": lic.get("source_url") or url,
+            "file_url": url,
+            "license_name": lic["license_name"],
+            "license_url": lic["license_url"],
+            "attribution_required": bool(lic.get("attribution_required", False)),
+            "attribution_text": lic.get("attribution_text") or "",
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
+        }
+        license_sidecar(dst).write_text(json.dumps(record, indent=2))
         return dst
 
     def get_license(self, track_id):
-        return {"license": "verify-on-provider-site",
-                "note": "agent must confirm the license before use"}
+        return {"license": "see <file>.license.json",
+                "note": "recorded at fetch time; verify before publishing"}

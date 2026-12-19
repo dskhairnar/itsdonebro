@@ -7,9 +7,25 @@ AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
 
 
 def available_tracks(music_dir) -> list[dict]:
+    """Audio files in a folder, with their recorded license if one exists.
+
+    Tracks without a .license.json sidecar are user-supplied: the user is
+    responsible for their rights, and the agent should confirm before use.
+    """
+    from frameflow.music.provider import read_license
+
     d = Path(music_dir)
-    return [{"file": str(p), "name": p.stem} for p in sorted(d.iterdir())
-            if p.suffix.lower() in AUDIO_EXT]
+    out = []
+    for p in sorted(d.iterdir()):
+        if p.suffix.lower() not in AUDIO_EXT:
+            continue
+        lic = read_license(p)
+        out.append({
+            "file": str(p),
+            "name": p.stem,
+            "license": lic or {"license_name": "user-supplied", "verify_with_user": True},
+        })
+    return out
 
 
 def pick_for_scene(tracks: list[dict], mood: str) -> dict | None:

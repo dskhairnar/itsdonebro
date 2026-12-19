@@ -9,7 +9,7 @@ description: >-
   Requires the itsdonebro MCP server to be connected.
 metadata:
   version: 1.0.0
-license: MIT
+license: Apache-2.0
 ---
 
 # Video Editor (itsdonebro)
@@ -92,9 +92,16 @@ re-`cut_clips` if ranges change. `render_preview` again → show.
 Ask `questionnaires/q3-music.md`.
 
 - User-supplied → `list_music`, `build_music_bed`.
-- None → get permission, web-search royalty-free (Mixkit: free commercial
-  license), `fetch_music` the direct URL, `build_music_bed`. One bed for
-  the whole video or per-scene tracks concat'd in order.
+- User-supplied tracks: the user is responsible for their rights. If the
+  video is for publishing, ask them to confirm they're licensed for it.
+- None → get permission, then search for tracks. **Licenses are per track,
+  never per website.** Open each candidate track's own page, read its
+  license, and check it fits the use (commercial? monetized YouTube?
+  attribution?). Never call a track "copyright-free" or "royalty-free"
+  because a site is. Then `fetch_music` with `license_name`, `license_url`,
+  `source_url` and `attribution_text`; it refuses without a license and
+  records it in `<file>.license.json`. `build_music_bed`. One bed for the
+  whole video or per-scene tracks concat'd in order.
 - `configure_audio_ducking` — default: duck=on, volume 0.35.
 - Re-render preview with `--music` and show it.
 
@@ -103,7 +110,8 @@ Ask `questionnaires/q3-music.md`.
 1. Ask for final approval; record it.
 2. `render_final` → check `validation` (1920x1080, sane duration/size).
 3. Write `exports/YOUTUBE.txt` (title, description, chapters, music
-   credits).
+   credits). Copy each track's `attribution_text` from its
+   `.license.json` exactly; list user-supplied tracks as such.
 4. Tell the user the project is resumable — `get_project` continues later.
 
 ## File formats

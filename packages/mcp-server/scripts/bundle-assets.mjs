@@ -13,6 +13,7 @@ for (const [from, to] of [
   ["engine/python/src", "engine/src"],
   ["packages/skill/video-editor", "skill"],
   ["LICENSE", "LICENSE"],
+  ["NOTICE", "NOTICE"],
 ]) {
   rmSync(resolve(pkg, to), { recursive: true, force: true });
   cpSync(resolve(repo, from), resolve(pkg, to), { recursive: true, filter: skip });

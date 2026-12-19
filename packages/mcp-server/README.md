@@ -38,4 +38,11 @@ npx -y itsdonebro setup --transcribe  # pre-install everything now
 | `ITSDONEBRO_HOME` | Where the managed engine lives (default `~/.itsdonebro`) |
 | `FRAMEFLOW_BIN` | Use your own `frameflow` binary instead of the managed engine |
 
+## Privacy & license
+
+No telemetry, and no footage leaves your machine. See
+[PRIVACY.md](https://github.com/dskhairnar/itsdonebro/blob/main/PRIVACY.md).
+Licensed under Apache-2.0. The itsdonebro name and logo are covered by the
+[trademark policy](https://github.com/dskhairnar/itsdonebro/blob/main/TRADEMARKS.md).
+
 Docs, architecture and source: https://github.com/dskhairnar/itsdonebro

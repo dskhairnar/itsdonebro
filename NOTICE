@@ -1,0 +1,15 @@
+itsdonebro
+Copyright 2026 Dinesh Khairnar and the itsdonebro contributors
+
+This product includes software developed by the itsdonebro project
+(https://github.com/dskhairnar/itsdonebro), licensed under the Apache
+License, Version 2.0 (see LICENSE).
+
+Documentation and original website illustrations are licensed under the
+Creative Commons Attribution 4.0 International License (see LICENSE-docs).
+
+The "itsdonebro" name and logo are not licensed under either license;
+see TRADEMARKS.md.
+
+itsdonebro does not bundle FFmpeg, Python packages, or speech models. They
+are installed separately on the user's machine; see THIRD_PARTY_NOTICES.md.
