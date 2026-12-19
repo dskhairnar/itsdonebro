@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
-  "description": "Agent-first, local-first video editing ecosystem — MCP server, agent skill, Python editing engine.",
+  "description": "Agent-first, local-first video editing ecosystem \u2014 MCP server, agent skill, Python editing engine.",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "dev": "turbo dev",
@@ -15,5 +15,12 @@
     "turbo": "^2.3.3",
     "typescript": "^5.7.2"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.23"
+    }
+  }
 }

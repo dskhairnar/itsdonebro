@@ -38,6 +38,9 @@ Token policy (core rule — "reduce tokens, not evidence"):
   `get_clip_details` for one clip.
 - Don't request more frames than needed — contact sheets first, single
   clip frames only on demand.
+- **Fewest tokens wins.** Every tool call is metered. At each approval
+  checkpoint, glance at `get_token_usage` (with `project_dir`); if one tool
+  dominates, change approach (narrower excerpts, fewer re-reads).
 - Quality flags are **warnings, not verdicts**: a dark/shaky clip can be
   the best moment. `review_required` means look, not skip.
 - Scene boundaries and summaries are machine hints with a confidence —
@@ -112,7 +115,10 @@ Ask `questionnaires/q3-music.md`.
 3. Write `exports/YOUTUBE.txt` (title, description, chapters, music
    credits). Copy each track's `attribution_text` from its
    `.license.json` exactly; list user-supplied tracks as such.
-4. Tell the user the project is resumable — `get_project` continues later.
+4. Call `get_token_usage` with `project_dir` and give the user a short
+   token summary: total, top three tools, heaviest call. Say it's an
+   estimate of tool traffic only.
+5. Tell the user the project is resumable — `get_project` continues later.
 
 ## File formats
 

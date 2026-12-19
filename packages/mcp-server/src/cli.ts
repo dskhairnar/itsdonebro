@@ -23,7 +23,7 @@ async function doctor(): Promise<number> {
     if (c.fix) out.write(`      fix: ${c.fix}\n`);
   }
   const e = engineStatus();
-  out.write(`\n  engine: ${e.override ? `FRAMEFLOW_BIN=${e.override}` : e.installed ? `installed (${e.installed.extras.join(", ") || "core"}) at ${e.home}` : `not installed yet — installs on first use, or run \`npx -y itsdonebro setup\``}\n`);
+  out.write(`\n  engine: ${e.override ? `custom binary ${e.override}` : e.installed ? `installed (${e.installed.extras.join(", ") || "core"}) at ${e.home}` : `not installed yet — installs on first use, or run \`npx -y itsdonebro setup\``}\n`);
   return checks.every((c) => c.ok) ? 0 : 1;
 }
 
@@ -65,5 +65,11 @@ async function main(): Promise<number> {
 
 main().then(
   (code) => { if (code >= 0) process.exit(code); },
-  (err) => { process.stderr.write(`[itsdonebro] ${(err as Error).stack ?? err}\n`); process.exit(1); },
+  (err) => {
+    const e = err as Error;
+    process.stderr.write(`\n✗ ${e.message}\n`);
+    if (process.env.ITSDONEBRO_DEBUG) process.stderr.write(`${e.stack}\n`);
+    process.stderr.write("\nRun `npx -y itsdonebro doctor` for a full check.\n");
+    process.exit(1);
+  },
 );

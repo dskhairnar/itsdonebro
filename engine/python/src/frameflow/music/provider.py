@@ -11,7 +11,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-USER_AGENT = "itsdonebro-frameflow (+https://github.com/dskhairnar/itsdonebro)"
+USER_AGENT = "itsdonebro-engine (+https://github.com/dskhairnar/itsdonebro)"
 
 # Fields recorded for every fetched track. license_name and license_url are
 # mandatory: the engine refuses to download music without them, so every

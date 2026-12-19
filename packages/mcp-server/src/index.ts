@@ -6,6 +6,7 @@ import { ensureEngine } from "./bootstrap.js";
 import { readSkillFile, SERVER_INSTRUCTIONS } from "./skill.js";
 import { PKG_VERSION } from "./paths.js";
 import { log } from "./log.js";
+import { recordUsage } from "./usage.js";
 
 /**
  * itsdonebro MCP server — exposes the local frameflow editing engine to
@@ -21,14 +22,19 @@ export async function startServer(): Promise<void> {
 
   for (const t of [...systemTools, ...tools]) {
     server.tool(t.name, t.description, t.schema, async (args) => {
+      const a = args as Record<string, unknown>;
       try {
-        const result = await t.run(args as Record<string, unknown>);
-        return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        const result = await t.run(a);
+        // Compact JSON: pretty-printing costs ~25% more tokens for the agent.
+        const text = JSON.stringify(result);
+        // create_project has no project_dir arg yet; take it from the result.
+        const created = (result as { project_dir?: unknown } | null)?.project_dir;
+        recordUsage(t.name, a, text, false, typeof created === "string" ? created : undefined);
+        return { content: [{ type: "text", text }] };
       } catch (err) {
-        return {
-          content: [{ type: "text", text: `error: ${(err as Error).message}` }],
-          isError: true,
-        };
+        const text = `error: ${(err as Error).message}`;
+        recordUsage(t.name, a, text, true);
+        return { content: [{ type: "text", text }], isError: true };
       }
     });
   }

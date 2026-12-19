@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { frameflow, insideProject } from "../engine.js";
+import type { Extra } from "../bootstrap.js";
 
 /**
  * Tool registry — every tool maps to a fixed frameflow subcommand.
@@ -101,8 +102,11 @@ export const tools: ToolDef[] = [
     run: (a) => {
       const args = ["transcribe", a.project_dir as string, "--model", a.model as string];
       if (a.language) args.push("--lang", a.language as string);
-      // First call installs faster-whisper into the managed engine.
-      return frameflow(args, ["transcribe"]);
+      // Install optional engine extras only for the passes that need them.
+      const extras: Extra[] = [];
+      if (!a.no_transcribe) extras.push("transcribe");
+      if (a.scenes) extras.push("scenes");
+      return frameflow(args, extras);
     },
   },
   {
@@ -152,8 +156,11 @@ export const tools: ToolDef[] = [
       if (a.no_transcribe) args.push("--no-transcribe");
       args.push("--model", a.model as string);
       if (a.language) args.push("--lang", a.language as string);
-      // First call installs faster-whisper into the managed engine.
-      return frameflow(args, ["transcribe"]);
+      // Install optional engine extras only for the passes that need them.
+      const extras: Extra[] = [];
+      if (!a.no_transcribe) extras.push("transcribe");
+      if (a.scenes) extras.push("scenes");
+      return frameflow(args, extras);
     },
   },
   {

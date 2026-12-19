@@ -1,32 +1,91 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
+
 jobs:
-  engine:
-    runs-on: macos-latest
+  engine-os:
+    name: engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    # Windows support is still being validated; report but don't block.
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: brew install ffmpeg || true
+      - name: Install FFmpeg
+        run: |
+          case "$RUNNER_OS" in
+            Linux)   sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg ;;
+            macOS)   brew install ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+          ffmpeg -version | head -1
       - run: |
           cd engine/python
           pip install -e '.[dev]' pytest
           python -m pytest ../../tests/integration -x
-  mcp-server:
-    runs-on: ubuntu-latest
+
+  mcp-server-os:
+    name: mcp-server (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: pnpm }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install FFmpeg
+        run: |
+          case "$RUNNER_OS" in
+            Linux)   sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg ;;
+            macOS)   brew install ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+          ffmpeg -version | head -1
       - run: pnpm install
       - run: pnpm --filter itsdonebro build
-      - name: Pack and smoke-test the npm tarball
+      - name: Unit tests (path confinement, error handling)
+        run: pnpm --filter itsdonebro test
+      - name: Pack the npm tarball
         working-directory: packages/mcp-server
         run: |
           TGZ="$PWD/$(npm pack --silent | tail -1)"
+          echo "TGZ=$TGZ" >> "$GITHUB_ENV"
           npx -y --package="$TGZ" itsdonebro --version
-          npx -y --package="$TGZ" itsdonebro --help
+          npx -y --package="$TGZ" itsdonebro doctor
+      - name: End-to-end over MCP stdio (fresh engine install)
+        working-directory: packages/mcp-server
+        env: { ITSDONEBRO_HOME: "${{ runner.temp }}/idb-home" }
+        run: |
+          mkdir -p "$RUNNER_TEMP/footage"
+          ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=frequency=440 \
+            -t 3 -c:v libx264 -pix_fmt yuv420p -c:a aac "$RUNNER_TEMP/footage/clip1.mp4"
+          node scripts/e2e.mjs "$TGZ" "$RUNNER_TEMP/footage"
+
+  # Stable names for branch protection: these pass only if every
+  # blocking OS job above passed.
+  engine:
+    needs: engine-os
+    runs-on: ubuntu-latest
+    steps: [{ run: echo "engine matrix passed" }]
+  mcp-server:
+    needs: mcp-server-os
+    runs-on: ubuntu-latest
+    steps: [{ run: echo "mcp-server matrix passed" }]
+
   website:
     runs-on: ubuntu-latest
     steps:

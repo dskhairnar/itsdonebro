@@ -16,6 +16,7 @@ const toc = [
   ["verify", "2 · Verify"],
   ["first-edit", "3 · Your first edit"],
   ["engine", "The local engine"],
+  ["compatibility", "Compatibility"],
   ["other-agents", "Other agents"],
   ["updating", "Updating & removing"],
   ["troubleshooting", "Troubleshooting"],
@@ -103,7 +104,7 @@ export default function Docs() {
           <div className="mt-5 overflow-hidden rounded-xl border border-white/[0.07] text-[13px]">
             {[
               ["ITSDONEBRO_HOME", "Where the engine lives (default ~/.itsdonebro)"],
-              ["FRAMEFLOW_BIN", "Use your own frameflow binary instead of the managed engine"],
+              ["ITSDONEBRO_ENGINE_BIN", "Use your own engine binary instead of the managed one"],
             ].map(([k, v]) => (
               <div key={k} className="flex gap-4 border-b border-white/[0.06] bg-ink-900/40 px-4 py-3 last:border-0">
                 <code className="w-40 shrink-0 font-mono text-[12px] text-done">{k}</code>
@@ -111,6 +112,33 @@ export default function Docs() {
               </div>
             ))}
           </div>
+
+          <H2 id="compatibility">Compatibility</H2>
+          <div className="mt-5 overflow-hidden rounded-xl border border-white/[0.07] text-[13px]">
+            {[
+              ["macOS", "Supported (Apple Silicon and Intel). Tested in CI."],
+              ["Linux", "Supported (Debian/Ubuntu tested in CI and on a clean container). Needs python3-venv or uv."],
+              ["Windows", "Experimental. CI runs on Windows but doesn't block releases yet."],
+              ["Agents", "Claude Code (primary), Claude Desktop, Codex CLI, Cursor, and any MCP client that can launch a stdio server."],
+              ["Runtimes", "Node.js 20+, Python 3.10+ or uv, FFmpeg with ffprobe."],
+              ["GPU", "Not needed. Speech-to-text runs on the CPU (int8)."],
+            ].map(([k, v]) => (
+              <div key={k} className="flex gap-4 border-b border-white/[0.06] bg-ink-900/40 px-4 py-3 last:border-0">
+                <span className="w-24 shrink-0 text-zinc-200">{k}</span>
+                <span className="text-zinc-400">{v}</span>
+              </div>
+            ))}
+          </div>
+          <P>First-run downloads, approximately:</P>
+          <ul className="space-y-2 text-[14px] leading-relaxed text-zinc-400">
+            <li>Core engine (Pillow, Pydantic): about 20 MB, on the first tool call.</li>
+            <li>Speech-to-text (faster-whisper and its runtime): about 200 MB, on the first transcription.</li>
+            <li>Speech model: about 75 MB (tiny) to 480 MB (small, the default); larger models up to about 3 GB.</li>
+          </ul>
+          <P>
+            If something is missing, the server still starts. <Code>doctor</Code> lists what's missing with the
+            install command for your OS, and editing tools return the same fix instead of failing silently.
+          </P>
 
           <H2 id="other-agents">Other agents</H2>
           <P>Any MCP client that can launch a stdio server works. The server is always the same command:</P>
@@ -163,7 +191,7 @@ rm -rf ~/.itsdonebro        # managed engine + models`}</Pre>
           <Pre>{`git clone ${GITHUB_URL}
 cd itsdonebro && ./scripts/setup.sh
 claude mcp add itsdonebro-dev \\
-  -e FRAMEFLOW_BIN=$PWD/engine/python/.venv/bin/frameflow \\
+  -e ITSDONEBRO_ENGINE_BIN=$PWD/engine/python/.venv/bin/frameflow \\
   -- node $PWD/packages/mcp-server/dist/cli.js`}</Pre>
           <P>
             See{" "}

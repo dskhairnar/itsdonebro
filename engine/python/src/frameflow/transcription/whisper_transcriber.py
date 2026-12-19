@@ -8,7 +8,7 @@ from __future__ import annotations
 import wave
 from pathlib import Path
 
-from frameflow.media.probe import run
+from frameflow.media.probe import ff_streams, run
 
 
 def _load_wav(path: Path):
@@ -24,14 +24,22 @@ def _load_wav(path: Path):
 def transcribe(src, out_txt, model_size: str = "small",
                language: str | None = None) -> list[dict]:
     """Transcribe one media file -> [[start,end,text], ...] + .txt file."""
+    src, out_txt = Path(src), Path(out_txt)
+    out_txt.parent.mkdir(parents=True, exist_ok=True)
+
+    # Clips with no audio track (screen recordings, some messenger exports)
+    # have nothing to transcribe; ffmpeg's audio extraction would fail on them.
+    if not any(s.get("codec_type") == "audio"
+               for s in ff_streams(src).get("streams", [])):
+        out_txt.write_text("")
+        return []
+
     try:
         from faster_whisper import WhisperModel
     except ImportError as e:
         raise RuntimeError(
             "pip install 'frameflow[transcribe]' for local transcription") from e
 
-    src, out_txt = Path(src), Path(out_txt)
-    out_txt.parent.mkdir(parents=True, exist_ok=True)
     wav = out_txt.with_suffix(".wav")
     run(["ffmpeg", "-y", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000", str(wav)])
 
