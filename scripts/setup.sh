@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+ROOT="$PWD"
 
 echo "== checking tools =="
 for c in node pnpm ffmpeg ffprobe python3; do
@@ -10,7 +11,7 @@ node --version; ffmpeg -version | head -1; python3 --version
 
 echo "== node packages =="
 pnpm install
-pnpm --filter @itsdonebro/mcp-server build
+pnpm --filter itsdonebro build
 
 echo "== python engine =="
 cd engine/python
@@ -23,4 +24,4 @@ else
 fi
 .venv/bin/frameflow --help >/dev/null && echo "frameflow OK"
 
-echo "Done. MCP: node packages/mcp-server/dist/index.js"
+echo "Done. Dev MCP: claude mcp add itsdonebro-dev -e FRAMEFLOW_BIN=$ROOT/engine/python/.venv/bin/frameflow -- node $ROOT/packages/mcp-server/dist/cli.js"

@@ -1,0 +1,39 @@
+name: npm-publish
+
+# Publishes packages/mcp-server as `itsdonebro` on npm.
+# Trigger: push a tag like v0.1.0 (must match packages/mcp-server/package.json).
+# Requires repo secret NPM_TOKEN (npmjs.com → Access Tokens → Granular, publish).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install
+      - name: Check tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: packages/mcp-server
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != package v$v"; exit 1; }
+      - name: Publish
+        working-directory: packages/mcp-server
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

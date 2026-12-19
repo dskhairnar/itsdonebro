@@ -1,27 +1,26 @@
-#!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { tools } from "./tools/index.js";
+import { systemTools } from "./tools/system.js";
+import { ensureEngine } from "./bootstrap.js";
+import { readSkillFile, SERVER_INSTRUCTIONS } from "./skill.js";
+import { PKG_VERSION } from "./paths.js";
+import { log } from "./log.js";
 
 /**
  * itsdonebro MCP server — exposes the local frameflow editing engine to
  * any MCP-compatible agent over STDIO.
  *
- * Configure in your agent's MCP settings:
- *   "itsdonebro": { "command": "node", "args": ["<repo>/packages/mcp-server/dist/index.js"],
- *                   "env": { "FRAMEFLOW_BIN": "<venv>/bin/frameflow" } }
+ *   claude mcp add --scope user itsdonebro -- npx -y itsdonebro
  */
-const server = new McpServer({
-  name: "itsdonebro",
-  version: "0.1.0",
-});
+export async function startServer(): Promise<void> {
+  const server = new McpServer(
+    { name: "itsdonebro", version: PKG_VERSION },
+    { instructions: SERVER_INSTRUCTIONS },
+  );
 
-for (const t of tools) {
-  server.tool(
-    t.name,
-    t.description,
-    t.schema,
-    async (args) => {
+  for (const t of [...systemTools, ...tools]) {
+    server.tool(t.name, t.description, t.schema, async (args) => {
       try {
         const result = await t.run(args as Record<string, unknown>);
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
@@ -31,23 +30,35 @@ for (const t of tools) {
           isError: true,
         };
       }
+    });
+  }
+
+  server.prompt(
+    "edit-my-vlog",
+    "Start a full video-editing session: point me at your footage folder and I'll review, transcribe, propose a story, and cut it — with your approval at every checkpoint.",
+    () => {
+      let guide = "";
+      try {
+        guide = readSkillFile("SKILL.md");
+      } catch { /* not bundled */ }
+      return {
+        messages: [{
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              "I want to edit a video from a folder of raw footage. Follow this editing guide exactly, " +
+              "asking me before each checkpoint.\n\n" + guide,
+          },
+        }],
+      };
     },
   );
+
+  await server.connect(new StdioServerTransport());
+  log(`server v${PKG_VERSION} ready`);
+
+  // Warm the engine in the background so the first real tool call is fast.
+  // Failures surface later on the tool call (and via `doctor`).
+  ensureEngine().catch((e) => log(`engine not ready yet: ${(e as Error).message}`));
 }
-
-server.prompt(
-  "edit-my-vlog",
-  "Start a full video-editing session: point me at your footage folder and I'll review, transcribe, propose a story, and cut it — with your approval at every checkpoint.",
-  () => ({
-    messages: [{
-      role: "user",
-      content: { type: "text", text:
-        "I want to edit a video from a folder of raw footage. Follow the video-editor skill: " +
-        "create_project → import_media + generate_thumbnails → read my transcripts or transcribe_media → " +
-        "review_clips → propose a story → ask me the Stage-3 questions → cut_clips → render_preview → " +
-        "iterate with me → music → render_final. Ask before each checkpoint." },
-    }],
-  }),
-);
-
-await server.connect(new StdioServerTransport());

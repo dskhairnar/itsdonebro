@@ -92,7 +92,7 @@ export const tools: ToolDef[] = [
   },
   {
     name: "transcribe_media",
-    description: "Transcribe all unique source clips locally with faster-whisper (needs 'frameflow[transcribe]').",
+    description: "Transcribe all unique source clips locally with faster-whisper (the speech model is installed automatically on first use).",
     schema: {
       ...projectArg,
       model: z.string().default("small"),
@@ -101,7 +101,8 @@ export const tools: ToolDef[] = [
     run: (a) => {
       const args = ["transcribe", a.project_dir as string, "--model", a.model as string];
       if (a.language) args.push("--lang", a.language as string);
-      return frameflow(args);
+      // First call installs faster-whisper into the managed engine.
+      return frameflow(args, ["transcribe"]);
     },
   },
   {
@@ -151,7 +152,8 @@ export const tools: ToolDef[] = [
       if (a.no_transcribe) args.push("--no-transcribe");
       args.push("--model", a.model as string);
       if (a.language) args.push("--lang", a.language as string);
-      return frameflow(args);
+      // First call installs faster-whisper into the managed engine.
+      return frameflow(args, ["transcribe"]);
     },
   },
   {

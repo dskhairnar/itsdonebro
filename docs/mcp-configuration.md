@@ -1,7 +1,15 @@
 # MCP configuration
 
-The server runs on STDIO and shells out to the `frameflow` CLI.
-`FRAMEFLOW_BIN` overrides the binary path (default: `frameflow` on PATH).
+The server runs on STDIO (`npx -y itsdonebro`) and shells out to the
+`frameflow` CLI. By default it uses the managed engine it installs into
+`~/.itsdonebro/engine/<version>/venv`; `FRAMEFLOW_BIN` overrides that.
+
+```json
+{ "mcpServers": { "itsdonebro": { "command": "npx", "args": ["-y", "itsdonebro"] } } }
+```
+
+Extra tools beyond editing: `doctor` (prerequisite check), `setup_engine`
+(eager install) and `get_editing_guide` (the bundled skill).
 
 Security notes:
 - Only fixed subcommands are allowed (allowlist in `src/engine.ts`).

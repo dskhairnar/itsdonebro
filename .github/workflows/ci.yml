@@ -20,7 +20,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: pnpm }
       - run: pnpm install
-      - run: pnpm --filter @itsdonebro/mcp-server build
+      - run: pnpm --filter itsdonebro build
+      - name: Pack and smoke-test the npm tarball
+        working-directory: packages/mcp-server
+        run: |
+          TGZ="$PWD/$(npm pack --silent | tail -1)"
+          npx -y --package="$TGZ" itsdonebro --version
+          npx -y --package="$TGZ" itsdonebro --help
   website:
     runs-on: ubuntu-latest
     steps:
