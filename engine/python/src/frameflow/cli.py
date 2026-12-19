@@ -331,7 +331,7 @@ def main() -> int:
                 src = Path(c["src"])
             dst = Path(m["clips_dir"]) / name
             clip_cutter.cut(src, dst, c["in_s"], c["out_s"],
-                            c["flip"], c["brighten"])
+                            c["flip"], c["brighten"], rotate=c.get("rotate", 0))
             c["cut_file"] = str(dst)
             made.append(c)
         tl = timeline_builder.build(

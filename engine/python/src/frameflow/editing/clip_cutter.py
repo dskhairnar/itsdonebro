@@ -13,14 +13,21 @@ from frameflow.media.probe import run, ff_duration
 FPS = 30
 
 
+# Clockwise degrees needed to make the stored pixels upright.
+ROTATE_FILTERS = {90: "transpose=1", 180: "hflip,vflip", 270: "transpose=2"}
+
+
 def cut(src, dst, start: float, end: float, flip: bool = False,
-        brighten: bool = False, fps: int = FPS) -> float:
+        brighten: bool = False, fps: int = FPS, rotate: int = 0) -> float:
     src, dst = Path(src), Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     dur = max(0.2, end - start)
     vf = []
-    if flip:
-        vf.append("hflip,vflip")
+    rotate = (int(rotate) + (180 if flip else 0)) % 360
+    if rotate not in (0, *ROTATE_FILTERS):
+        raise ValueError(f"rotate must be 0, 90, 180 or 270, got {rotate}")
+    if rotate:
+        vf.append(ROTATE_FILTERS[rotate])
     if brighten:
         vf.append("eq=brightness=0.14:gamma=1.35:saturation=1.1")
     vf += ["scale=1920:1080:force_original_aspect_ratio=decrease",

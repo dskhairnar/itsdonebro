@@ -23,7 +23,8 @@ Hard rules:
 - **Watch everything first.** `generate_thumbnails` → read every contact
   sheet before proposing anything.
 - **Rotation tags lie.** Check `raw_*.jpg` vs `rotation_tag` per clip;
-  record `flip` decisions in the edit plan.
+  record `flip` (upside-down) or `rotate` (90/270 for sideways) decisions
+  in the edit plan. Don't drop a sideways clip; rotate it.
 - **Approval before render.** Three checkpoints (brief → first cut →
   music). Each approval is recorded via `save_editing_decisions`.
 - **Never overwrite originals.** Source dir is read-only; everything is

@@ -41,16 +41,15 @@ def render_preview(clip_paths: list[Path], out_mp4,
         if i == 0 and intro_png and Path(intro_png).exists():
             extra = cards.get(c.name)
             inputs = ["-i", str(c), "-loop", "1", "-i", str(intro_png)]
-            fc = "[0:v][1:v]overlay=0:0:format=auto:enable='between(t,0.3,4.1)'[v1]"
-            n = 2
+            # The graph must end on exactly one [v] label.
+            intro = "[0:v][1:v]overlay=0:0:format=auto:enable='between(t,0.3,4.1)'"
             if extra:
                 inputs += ["-loop", "1", "-i", str(extra)]
-                fc += (f";[v1][2:v]overlay=0:0:format=auto:"
-                       f"enable='between(t,4.4,8.2)'[v]")
-                fc_out = "[v]"
+                fc = (f"{intro}[v1];[v1][2:v]overlay=0:0:format=auto:"
+                      f"enable='between(t,4.4,8.2)'[v]")
             else:
-                fc_out = "[v1]"
-            run(["ffmpeg", "-y", *inputs, "-filter_complex", fc + ";" + fc_out + "[v]",
+                fc = f"{intro}[v]"
+            run(["ffmpeg", "-y", *inputs, "-filter_complex", fc,
                  "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset",
                  "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy",
                  "-movflags", "+faststart", "-t", f"{ff_duration(c):.3f}", str(dst)])

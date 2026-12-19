@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { frameflow, insideProject } from "../engine.js";
+import { jsonArg } from "../jsonarg.js";
 import type { Extra } from "../bootstrap.js";
 
 /**
@@ -195,9 +196,9 @@ export const tools: ToolDef[] = [
     description: "Save the agent-proposed scene arrangement (scenes.json) to analysis/storyboard.json and record it as a decision.",
     schema: {
       ...projectArg,
-      scenes_json: z.string().describe("Path to scenes JSON written by the agent"),
+      scenes_json: z.string().describe("scenes JSON: a file path, or the JSON itself"),
     },
-    run: (a) => frameflow(["storyboard", a.project_dir as string, "--scenes", a.scenes_json as string]),
+    run: (a) => frameflow(["storyboard", a.project_dir as string, "--scenes", jsonArg(a.project_dir as string, a.scenes_json as string, "scenes.json")]),
   },
   {
     name: "save_editing_decisions",
@@ -228,9 +229,9 @@ export const tools: ToolDef[] = [
     description: "Cut the APPROVED ranges (edit_plan.json) into normalized clips + timeline/draft_NN.json. Never overwrites originals.",
     schema: {
       ...projectArg,
-      plan_json: z.string().describe("Path to the approved edit plan JSON"),
+      plan_json: z.string().describe("Approved edit plan: a file path, or the JSON itself (saved as edit_plan.json in the project)"),
     },
-    run: (a) => frameflow(["cut", a.project_dir as string, "--plan", a.plan_json as string]),
+    run: (a) => frameflow(["cut", a.project_dir as string, "--plan", jsonArg(a.project_dir as string, a.plan_json as string, "edit_plan.json")]),
   },
   {
     name: "assemble_timeline",
@@ -398,7 +399,7 @@ export const tools: ToolDef[] = [
       music: z.string().optional(),
       music_vol: z.number().default(0.35),
       duck: z.boolean().default(true),
-      cards_json: z.string().optional(),
+      cards_json: z.string().optional().describe("Cards map: a file path, or the JSON itself"),
       intro: z.boolean().default(false),
       out: z.string().optional(),
     },
@@ -408,7 +409,7 @@ export const tools: ToolDef[] = [
         "--music-vol", String(a.music_vol)];
       if (a.music) args.push("--music", a.music as string);
       if (!a.duck) args.push("--no-duck");
-      if (a.cards_json) args.push("--cards", a.cards_json as string);
+      if (a.cards_json) args.push("--cards", jsonArg(a.project_dir as string, a.cards_json as string, "cards_map.json"));
       if (a.intro) args.push("--intro");
       if (a.out) args.push("--out", a.out as string);
       return frameflow(args);
@@ -439,7 +440,7 @@ export const tools: ToolDef[] = [
       music: z.string().optional(),
       music_vol: z.number().default(0.35),
       duck: z.boolean().default(true),
-      cards_json: z.string().optional(),
+      cards_json: z.string().optional().describe("Cards map: a file path, or the JSON itself"),
       intro: z.boolean().default(false),
       overwrite: z.boolean().default(false).describe("Replace an existing export of the same name. Only set after the user agrees."),
     },
@@ -456,7 +457,7 @@ export const tools: ToolDef[] = [
         "--music-vol", String(a.music_vol), "--out", out];
       if (a.music) args.push("--music", a.music as string);
       if (!a.duck) args.push("--no-duck");
-      if (a.cards_json) args.push("--cards", a.cards_json as string);
+      if (a.cards_json) args.push("--cards", jsonArg(a.project_dir as string, a.cards_json as string, "cards_map.json"));
       if (a.intro) args.push("--intro");
       const r = await frameflow(args);
       const v = await frameflow(["validate-export", out]);

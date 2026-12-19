@@ -16,7 +16,9 @@
 ```
 
 `flip` = pixels stored upside-down (verified on raw_*.jpg, NOT the rotation
-tag). `brighten` = visibly too dark on the contact sheet. `title` = flash
+tag). `rotate` = clockwise degrees (90, 180 or 270) that make sideways
+pixels upright; `"rotate": 180` is the same as `"flip": true`. Rotated
+portrait footage is pillarboxed to 1920x1080. `brighten` = visibly too dark on the contact sheet. `title` = flash
 this chapter's card at the start of the first range.
 
 ## scenes.json (input to generate_storyboard)

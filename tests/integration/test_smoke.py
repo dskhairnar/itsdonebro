@@ -95,3 +95,21 @@ def test_transcribe_skips_clip_without_audio(tmp_path):
     out = tmp_path / "t" / "silent.txt"
     assert transcribe(src, out) == []
     assert out.read_text() == ""
+
+
+def test_cut_rotates_sideways_and_intro_renders(tmp_path):
+    """rotate=90/270 is supported, and an intro card renders (filter graph regression)."""
+    from PIL import Image
+    from frameflow.editing.clip_cutter import cut
+    from frameflow.rendering.preview_renderer import render_preview
+    src = tmp_path / "side.mp4"
+    run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=10",
+         "-f", "lavfi", "-i", "sine", "-t", "1", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", str(src)])
+    a, b = tmp_path / "c" / "a.mov", tmp_path / "c" / "b.mov"
+    assert cut(src, a, 0, 1, rotate=90) > 0.5
+    assert cut(src, b, 0, 1, rotate=270) > 0.5
+    intro = tmp_path / "intro.png"
+    Image.new("RGBA", (1920, 1080), (0, 0, 0, 0)).save(intro)
+    out = render_preview([a, b], tmp_path / "p" / "preview.mp4", intro_png=intro)
+    assert out.exists() and out.stat().st_size > 0

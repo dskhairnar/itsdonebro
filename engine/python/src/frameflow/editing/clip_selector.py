@@ -12,6 +12,7 @@ def select(plan: dict) -> list[dict]:
                 "n": idx, "src": block["src"], "in_s": start, "out_s": end,
                 "slug": block["slug"], "range_i": ri,
                 "flip": block.get("flip", False),
+                "rotate": block.get("rotate", 0),
                 "brighten": block.get("brighten", False),
                 "chapter": block.get("chapter") if ri == 1 else None,
                 "title": bool(block.get("title")) and ri == 1,
