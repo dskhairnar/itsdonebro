@@ -84,3 +84,14 @@ def test_music_fetch_requires_and_records_license(tmp_path):
     tracks = {t["name"]: t for t in available_tracks(tmp_path / "music")}
     assert tracks["track"]["license"]["license_name"] == "Example License"
     assert tracks["mine"]["license"]["license_name"] == "user-supplied"
+
+
+def test_transcribe_skips_clip_without_audio(tmp_path):
+    """Video-only files (e.g. some messenger exports) must not crash analysis."""
+    from frameflow.transcription.whisper_transcriber import transcribe
+    src = tmp_path / "silent.mp4"
+    run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10",
+         "-t", "1", "-an", "-pix_fmt", "yuv420p", str(src)])
+    out = tmp_path / "t" / "silent.txt"
+    assert transcribe(src, out) == []
+    assert out.read_text() == ""
