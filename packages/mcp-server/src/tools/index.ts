@@ -313,23 +313,53 @@ export const tools: ToolDef[] = [
   // ── Audio / music ──────────────────────────────────────────────────────
   {
     name: "list_music",
-    description: "List audio files in a folder (user-supplied music).",
+    description: "List audio files in a folder with each track's recorded license (user-supplied tracks have none; confirm rights with the user).",
     schema: { dir: z.string() },
     run: (a) => frameflow(["music-list", a.dir as string]),
   },
   {
     name: "fetch_music",
-    description: "Download a direct audio URL the agent found (e.g. a Mixkit mp3 link) after confirming the license.",
-    schema: { url: z.string(), out: z.string() },
-    run: (a) => frameflow(["music-fetch", a.url as string, "--out", a.out as string]),
+    description:
+      "Download a music track from a direct audio URL and record its license next to the file (<file>.license.json). " +
+      "Licenses are per track, not per website: open the specific track's page, confirm its license allows this use, " +
+      "and pass the license name and URL. Refuses to download without them. Get the user's OK first.",
+    schema: {
+      ...projectArg,
+      url: z.string().describe("Direct audio file URL"),
+      file_name: z.string().describe("File name to save under <project>/assets/music/, e.g. upbeat.mp3"),
+      license_name: z.string().describe("License of this specific track, as stated on its page"),
+      license_url: z.string().describe("URL of that license's terms"),
+      provider: z.string().optional().describe("Site or artist providing the track"),
+      source_url: z.string().optional().describe("The track's page URL (not the audio file)"),
+      track_id: z.string().optional(),
+      attribution_required: z.boolean().default(false),
+      attribution_text: z.string().optional().describe("Exact credit line the license requires"),
+    },
+    run: (a) => {
+      const out = insideProject(a.project_dir as string, "assets", "music", a.file_name as string);
+      const args = ["music-fetch", a.url as string, "--out", out,
+        "--license-name", a.license_name as string, "--license-url", a.license_url as string];
+      if (a.provider) args.push("--provider", a.provider as string);
+      if (a.source_url) args.push("--source-url", a.source_url as string);
+      if (a.track_id) args.push("--track-id", a.track_id as string);
+      if (a.attribution_required) args.push("--attribution-required");
+      if (a.attribution_text) args.push("--attribution-text", a.attribution_text as string);
+      return frameflow(args);
+    },
   },
   {
     name: "build_music_bed",
     description: "Normalize + concat tracks into a looped music bed trimmed to the timeline length.",
     schema: {
-      files: z.array(z.string()), duration_s: z.number(), out: z.string(),
+      ...projectArg,
+      files: z.array(z.string()).describe("Track files to concatenate (read-only inputs)"),
+      duration_s: z.number(),
+      out_name: z.string().default("bed.m4a").describe("Saved under <project>/assets/music/"),
     },
-    run: (a) => frameflow(["music-bed", ...(a.files as string[]), "--dur", String(a.duration_s), "--out", a.out as string]),
+    run: (a) => {
+      const out = insideProject(a.project_dir as string, "assets", "music", a.out_name as string);
+      return frameflow(["music-bed", ...(a.files as string[]), "--dur", String(a.duration_s), "--out", out]);
+    },
   },
   {
     name: "configure_audio_ducking",
@@ -404,9 +434,16 @@ export const tools: ToolDef[] = [
       duck: z.boolean().default(true),
       cards_json: z.string().optional(),
       intro: z.boolean().default(false),
+      overwrite: z.boolean().default(false).describe("Replace an existing export of the same name. Only set after the user agrees."),
     },
     run: async (a) => {
       const out = insideProject(a.project_dir as string, "exports", a.out_name as string);
+      const { existsSync } = await import("node:fs");
+      if (existsSync(out) && !a.overwrite) {
+        throw new Error(
+          `exports/${a.out_name} already exists. Ask the user whether to replace it (then pass overwrite: true) or choose a new out_name.`,
+        );
+      }
       const args = ["render", a.project_dir as string,
         "--transition", a.transition as string,
         "--music-vol", String(a.music_vol), "--out", out];

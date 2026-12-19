@@ -54,3 +54,33 @@ def test_cut_and_render(footage, tmp_path):
     out = tmp_path / "previews" / "p.mp4"
     render_preview([dst], out)
     assert out.exists() and out.stat().st_size > 10_000
+
+
+def test_music_fetch_requires_and_records_license(tmp_path):
+    from frameflow.music.provider import DirectURL, read_license
+
+    src = tmp_path / "tone.wav"
+    run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=duration=1", str(src)])
+    url = src.as_uri()  # file:// keeps the test offline
+
+    with pytest.raises(ValueError, match="license"):
+        DirectURL().download(url, tmp_path / "nolicense.wav")
+    assert not (tmp_path / "nolicense.wav").exists()
+
+    out = DirectURL().download(url, tmp_path / "music" / "track.wav", license={
+        "license_name": "Example License",
+        "license_url": "https://example.com/license",
+        "provider": "example",
+        "attribution_required": True,
+        "attribution_text": "Track by Example",
+    })
+    lic = read_license(out)
+    assert lic["license_name"] == "Example License"
+    assert lic["attribution_text"] == "Track by Example"
+    assert lic["source_url"] == url and len(lic["sha256"]) == 64
+
+    from frameflow.audio.music_selector import available_tracks
+    (tmp_path / "music" / "mine.mp3").write_bytes(b"")
+    tracks = {t["name"]: t for t in available_tracks(tmp_path / "music")}
+    assert tracks["track"]["license"]["license_name"] == "Example License"
+    assert tracks["mine"]["license"]["license_name"] == "user-supplied"

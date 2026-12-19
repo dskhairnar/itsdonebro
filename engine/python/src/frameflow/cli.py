@@ -16,7 +16,7 @@ Every command prints a JSON result to stdout.
     frameflow render PROJECT_DIR [--transition fade] [--music FILE]
                      [--music-vol 0.35] [--no-duck] [--out previews/x.mp4]
     frameflow render-status PROJECT_DIR JOB_ID
-    frameflow music-list DIR | music-fetch URL --out FILE
+    frameflow music-list DIR | music-fetch URL --out FILE --license-name N --license-url U
                 | music-bed FILES... --dur SECONDS --out FILE
     frameflow validate-export FILE
 """
@@ -86,6 +86,13 @@ def main() -> int:
 
     p = sub.add_parser("music-list"); p.add_argument("dir")
     p = sub.add_parser("music-fetch"); p.add_argument("url"); p.add_argument("--out", required=True)
+    p.add_argument("--license-name", required=True)
+    p.add_argument("--license-url", required=True)
+    p.add_argument("--provider", default=None)
+    p.add_argument("--source-url", default=None, help="the track's page (not the mp3)")
+    p.add_argument("--track-id", default=None)
+    p.add_argument("--attribution-required", action="store_true")
+    p.add_argument("--attribution-text", default=None)
     p = sub.add_parser("music-bed"); p.add_argument("files", nargs="+")
     p.add_argument("--dur", type=float, required=True); p.add_argument("--out", required=True)
 
@@ -362,7 +369,16 @@ def main() -> int:
 
     elif args.cmd == "music-fetch":
         from frameflow.music.provider import DirectURL
-        _emit({"file": str(DirectURL().download(args.url, args.out))})
+        out = DirectURL().download(args.url, args.out, license={
+            "license_name": args.license_name, "license_url": args.license_url,
+            "provider": args.provider, "source_url": args.source_url,
+            "track_id": args.track_id,
+            "attribution_required": args.attribution_required,
+            "attribution_text": args.attribution_text,
+        })
+        from frameflow.music.provider import license_sidecar, read_license
+        _emit({"file": str(out), "license_file": str(license_sidecar(out)),
+               "license": read_license(out)})
 
     elif args.cmd == "music-bed":
         from frameflow.music.bed import build_bed

@@ -51,6 +51,21 @@ Hacking on itsdonebro itself? See `docs/development.md` and `CONTRIBUTING.md`.
   saved in a resumable project manifest.
 - **Approval checkpoints** — the agent proposes, you approve, then it renders.
 
+## Project policies
+
+| | |
+|---|---|
+| [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) | How to contribute |
+| [Security](SECURITY.md) | Private vulnerability reporting and the security model |
+| [Privacy](PRIVACY.md) | What stays local, and the few times the network is used |
+| [Usage Policy](USAGE_POLICY.md) | Your responsibilities for footage, music and people |
+| [Third-party notices](THIRD_PARTY_NOTICES.md) · [Dependencies](DEPENDENCIES.md) | FFmpeg, Python packages, models |
+| [Support](SUPPORT.md) · [Changelog](CHANGELOG.md) | Help and release history |
+
 ## License
 
-MIT
+- **Code** (engine, MCP server, skill, scripts, website code): [Apache License 2.0](LICENSE)
+- **Documentation** and original website illustrations: [CC BY 4.0](LICENSE-docs)
+- **The itsdonebro name and logo:** not covered by either; see [TRADEMARKS.md](TRADEMARKS.md)
+
+See [NOTICE](NOTICE).

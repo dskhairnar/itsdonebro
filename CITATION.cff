@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use itsdonebro in your work, please cite it as below."
+title: "itsdonebro: local, agent-directed video editing"
+type: software
+authors:
+  - given-names: Dinesh
+    family-names: Khairnar
+repository-code: "https://github.com/dskhairnar/itsdonebro"
+url: "https://www.itsdonebro.dev"
+license: Apache-2.0
+version: 0.1.0
+keywords:
+  - video editing
+  - model context protocol
+  - ai agents
+  - local-first

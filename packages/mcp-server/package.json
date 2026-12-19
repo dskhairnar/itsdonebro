@@ -5,7 +5,7 @@
   "type": "module",
   "main": "dist/index.js",
   "bin": { "itsdonebro": "dist/cli.js" },
-  "files": ["dist", "engine", "skill", "README.md", "LICENSE"],
+  "files": ["dist", "engine", "skill", "README.md", "LICENSE", "NOTICE"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "bundle": "node scripts/bundle-assets.mjs",
@@ -18,7 +18,7 @@
   "homepage": "https://www.itsdonebro.dev",
   "repository": { "type": "git", "url": "git+https://github.com/dskhairnar/itsdonebro.git", "directory": "packages/mcp-server" },
   "bugs": "https://github.com/dskhairnar/itsdonebro/issues",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "engines": { "node": ">=20" },
   "publishConfig": { "access": "public", "provenance": true },
   "dependencies": {
