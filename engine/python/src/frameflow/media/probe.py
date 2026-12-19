@@ -41,7 +41,7 @@ def ff_fps(path) -> float:
     out = subprocess.check_output(
         ["ffprobe", "-v", "error", "-select_streams", "v:0",
          "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", str(path)],
-        text=True).strip()
+        text=True).strip().rstrip(",")
     num, _, den = out.partition("/")
     return float(num) / float(den or 1)
 
@@ -83,9 +83,12 @@ def inventory(source_dir: Path) -> dict:
         try:
             w, h = ff_resolution(p)
             res = f"{w}x{h}"
+        except Exception:
+            res = "?"
+        try:
             fps = ff_fps(p)
         except Exception:
-            res, fps = "?", 0.0
+            fps = 0.0
         rows.append({
             "clip_id": f"clip_{i:03d}",
             "file": p.name, "path": str(p),

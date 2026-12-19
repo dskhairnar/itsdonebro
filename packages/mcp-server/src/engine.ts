@@ -18,6 +18,7 @@ export async function frameflow(args: string[]): Promise<unknown> {
   const ALLOWED = new Set([
     "create-project", "get-project", "inspect-media", "thumbnails",
     "transcribe", "read-transcript", "review", "storyboard", "cut",
+    "analyze", "summary", "clip-details", "transcript-excerpt",
     "render", "render-status", "music-list", "music-fetch", "music-bed",
     "validate-export", "make-card",
   ]);

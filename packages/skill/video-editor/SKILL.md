@@ -31,6 +31,19 @@ Hard rules:
 - **Don't claim playback.** When handing a preview, give the path/URI —
   only say it's watchable inline if the host actually supports it.
 
+Token policy (core rule — "reduce tokens, not evidence"):
+
+- Work from `get_project_summary` (Level-3). **Never** ask for full
+  transcripts; use `get_transcript_excerpt` with a timestamp window, or
+  `get_clip_details` for one clip.
+- Don't request more frames than needed — contact sheets first, single
+  clip frames only on demand.
+- Quality flags are **warnings, not verdicts**: a dark/shaky clip can be
+  the best moment. `review_required` means look, not skip.
+- Scene boundaries and summaries are machine hints with a confidence —
+  verify visually on anything low-confidence before cutting on it.
+- Preview feedback edits the timeline; it never re-runs analysis.
+
 ## Stage 1 — Footage discovery
 
 1. Ask for the footage folder (and any Wispr/SRT/VTT transcript files).
@@ -38,16 +51,21 @@ Hard rules:
 3. Read every `sheet_*.png` + `raw_*.jpg`.
 4. `review_clips` for darkness/silence/resolution flags.
 
-## Stage 2 — Story understanding
+## Stage 2 — Story understanding (two passes)
 
-1. `read_wispr_transcript` for each provided transcript, else
-   `transcribe_media` (local whisper).
-2. `generate_clip_inventory` — merge inventory + transcripts + your sheet
-   observations. Write the complete footage transcript
-   (`transcripts/_merged.md`) and clip notes into `analysis/`.
-3. Propose a storyboard: ordered scenes, chapter labels (time · activity),
-   target duration, one-paragraph feel summary. Save with
-   `generate_storyboard`.
+**Pass 1 — local only:** `analyze_media` (inventory + cached transcripts +
+scenes + quality + Level-3 summary). Zero agent involvement. For provided
+transcripts, `read_wispr_transcript` first, then `analyze_media
+--no-transcribe`.
+
+**Pass 2 — agent creative pass:** read `get_project_summary`. Drill into
+specific clips only via `get_clip_details`, `get_transcript_excerpt`,
+`get_contact_sheet`. Write the merged footage transcript
+(`transcripts/_merged.md`) + clip notes into `analysis/`.
+
+Propose a storyboard: ordered scenes, chapter labels (time · activity),
+target duration, one-paragraph feel summary. Save with
+`generate_storyboard`.
 
 ## Stage 3 — Editing brief questionnaire (checkpoint 1)
 

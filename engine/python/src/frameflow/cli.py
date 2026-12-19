@@ -53,6 +53,20 @@ def main() -> int:
 
     p = sub.add_parser("review"); p.add_argument("project")
 
+    p = sub.add_parser("analyze"); p.add_argument("project")
+    p.add_argument("--scenes", action="store_true", help="also run scene detection")
+    p.add_argument("--model", default="small"); p.add_argument("--lang", default=None)
+    p.add_argument("--no-transcribe", action="store_true")
+
+    p = sub.add_parser("summary"); p.add_argument("project")
+
+    p = sub.add_parser("clip-details"); p.add_argument("project")
+    p.add_argument("clip_id")
+
+    p = sub.add_parser("transcript-excerpt"); p.add_argument("project")
+    p.add_argument("clip_name"); p.add_argument("--start", type=float, required=True)
+    p.add_argument("--end", type=float, required=True)
+
     p = sub.add_parser("storyboard"); p.add_argument("project")
     p.add_argument("--scenes", required=True)
 
@@ -178,6 +192,113 @@ def main() -> int:
         _emit({"report": str(Path(m["analysis_dir"]) / "review_report.json"),
                "markdown": str(Path(m["analysis_dir"]) / "review_report.md"),
                "clips": rep["unique_count"]})
+
+    elif args.cmd == "analyze":
+        # PASS 1 — fully local analysis, no agent involved:
+        # inventory → transcripts (cached by file hash) → scenes → scene
+        # frames → quality → review report → Level-3 summary.
+        from frameflow.storage.cache import Cache
+        from frameflow.intelligence import context_builder, story_candidates
+        m = P.load_project(args.project)
+        cache = Cache(Path(m["project_dir"]) / ".cache")
+        inv = probe.inventory(Path(m["source_dir"]))
+        (Path(m["analysis_dir"]) / "media_inventory.json").write_text(
+            json.dumps(inv, indent=2))
+
+        transcripts: dict[str, list[dict]] = {}
+        if not args.no_transcribe:
+            from frameflow.transcription import whisper_transcriber
+            from frameflow.transcription.transcript_index import parse_txt
+            for row in inv["files"]:
+                if row["duplicate_of"]:
+                    continue
+                name = Path(row["file"]).stem.replace(" ", "_").replace("(", "").replace(")", "")
+                out = Path(m["transcripts_dir"]) / f"{name}.txt"
+                settings = {"model": args.model, "lang": args.lang}
+                segs, hit = cache.get_or_compute(
+                    "transcripts", row["md5"], settings,
+                    lambda r=row, o=out: whisper_transcriber.transcribe(
+                        r["path"], o, args.model, args.lang))
+                if hit and out.exists():
+                    segs = parse_txt(out)
+                transcripts[row["clip_id"]] = segs
+
+        all_scenes: dict[str, list[float]] = {}
+        if args.scenes:
+            from frameflow.media import scene_detector, frame_extractor
+            sheets = Path(m["analysis_dir"]) / "sheets"
+            for row in inv["files"]:
+                if row["duplicate_of"]:
+                    continue
+                settings = {"threshold": 27.0}
+                bounds, _ = cache.get_or_compute(
+                    "scenes", row["md5"], settings,
+                    lambda r=row: scene_detector.detect_scenes(r["path"]))
+                all_scenes[row["clip_id"]] = bounds
+                name = Path(row["file"]).stem.replace(" ", "_").replace("(", "").replace(")", "")
+                frame_extractor.scene_frames(row["path"], bounds,
+                                             sheets / "scenes", name)
+
+        reviews = []
+        for row in inv["files"]:
+            if row["duplicate_of"]:
+                continue
+            q, _ = cache.get_or_compute(
+                "quality", row["md5"], {},
+                lambda r=row: quality_checker.check(r["path"]))
+            cid = row["clip_id"]
+            reviews.append({"clip_id": cid, "source": row["file"],
+                            "duration": row["duration_s"], "resolution": row["res"],
+                            "scenes": all_scenes.get(cid, []),
+                            "quality_checks": q,
+                            "speech_candidates": story_candidates.speech_candidates(
+                                transcripts.get(cid, [])),
+                            "transcript": [], "highlights": [],
+                            "recommended_segments": []})
+        rep = review_report.build_report(inv, reviews, transcripts)
+        review_report.write_json(rep, Path(m["analysis_dir"]) / "review_report.json")
+        review_report.write_markdown(rep, Path(m["analysis_dir"]) / "review_report.md")
+
+        sb_path = Path(m["analysis_dir"]) / "storyboard.json"
+        board = json.loads(sb_path.read_text()) if sb_path.exists() else None
+        summary = context_builder.build_project_summary(inv, rep, transcripts, board)
+        s_path = context_builder.save_summary(
+            summary, Path(m["analysis_dir"]) / "project_summary.json")
+        _emit({"summary": str(s_path), "clips": summary["video_count"],
+               "minutes": summary["total_duration_min"],
+               "warnings": len(summary["quality_warnings"])})
+
+    elif args.cmd == "summary":
+        m = P.load_project(args.project)
+        _emit(json.loads((Path(m["analysis_dir"]) / "project_summary.json").read_text()))
+
+    elif args.cmd == "clip-details":
+        m = P.load_project(args.project)
+        rep = json.loads((Path(m["analysis_dir"]) / "review_report.json").read_text())
+        rec = next((c for c in rep["clips"] if c["clip_id"] == args.clip_id), None)
+        if rec is None:
+            _emit({"error": f"unknown clip_id {args.clip_id}"})
+        else:
+            name = Path(rec["file"]).stem.replace(" ", "_").replace("(", "").replace(")", "")
+            txt = Path(m["transcripts_dir"]) / f"{name}.txt"
+            sheets_dir = Path(m["analysis_dir"]) / "sheets"
+            _emit({**rec,
+                   "transcript_file": str(txt) if txt.exists() else None,
+                   "contact_sheet": str(sheets_dir / f"sheet_{name}.png"),
+                   "raw_frame": str(sheets_dir / f"raw_{name}.jpg")})
+
+    elif args.cmd == "transcript-excerpt":
+        from frameflow.transcription import transcript_index
+        m = P.load_project(args.project)
+        name = Path(args.clip_name).stem.replace(" ", "_").replace("(", "").replace(")", "")
+        txt = Path(m["transcripts_dir"]) / f"{name}.txt"
+        if not txt.exists():
+            _emit({"error": f"no transcript for {args.clip_name}"})
+        else:
+            rows = transcript_index.excerpt(transcript_index.parse_txt(txt),
+                                            args.start, args.end)
+            _emit({"excerpt": transcript_index.to_text(rows),
+                   "segments": len(rows)})
 
     elif args.cmd == "storyboard":
         from frameflow.storyboard import storyboard as SB

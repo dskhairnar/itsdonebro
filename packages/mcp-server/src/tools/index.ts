@@ -133,6 +133,53 @@ export const tools: ToolDef[] = [
     },
   },
 
+  // ── Progressive analysis (two-pass) ────────────────────────────────────
+  {
+    name: "analyze_media",
+    description:
+      "Pass 1: fully local analysis — inventory, cached transcripts, optional scene detection + scene frames, quality flags, review report, and a compact project summary. Returns just the summary location + counts; the agent reads the summary next.",
+    schema: {
+      ...projectArg,
+      scenes: z.boolean().default(false),
+      no_transcribe: z.boolean().default(false),
+      model: z.string().default("small"),
+      language: z.string().optional(),
+    },
+    run: (a) => {
+      const args = ["analyze", a.project_dir as string];
+      if (a.scenes) args.push("--scenes");
+      if (a.no_transcribe) args.push("--no-transcribe");
+      args.push("--model", a.model as string);
+      if (a.language) args.push("--lang", a.language as string);
+      return frameflow(args);
+    },
+  },
+  {
+    name: "get_project_summary",
+    description:
+      "Level-3 agent context: clip one-liners, speech ratios, quality warnings, speech candidates. This is the default context — NOT full transcripts.",
+    schema: { ...projectArg },
+    run: (a) => frameflow(["summary", a.project_dir as string]),
+  },
+  {
+    name: "get_clip_details",
+    description: "Full detail for ONE clip: inventory row, quality, scenes, candidates, plus paths to its transcript file and contact sheet.",
+    schema: { ...projectArg, clip_id: z.string() },
+    run: (a) => frameflow(["clip-details", a.project_dir as string, a.clip_id as string]),
+  },
+  {
+    name: "get_transcript_excerpt",
+    description: "Transcript for one clip restricted to a timestamp window — never dumps the full transcript.",
+    schema: {
+      ...projectArg,
+      clip_name: z.string().describe("Source filename or its stem"),
+      start_s: z.number(), end_s: z.number(),
+    },
+    run: (a) => frameflow(["transcript-excerpt", a.project_dir as string,
+      a.clip_name as string, "--start", String(a.start_s),
+      "--end", String(a.end_s)]),
+  },
+
   // ── Planning ───────────────────────────────────────────────────────────
   {
     name: "generate_storyboard",

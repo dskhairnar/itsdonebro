@@ -51,3 +51,28 @@ def raw_orientation_frame(src, out_jpg, t: float | None = None) -> Path:
 
 def thumbnail(src, out_jpg, t: float = 1.0, width: int = 640) -> Path:
     return frame_at(src, t, out_jpg, width=width)
+
+
+def scene_frames(src, scene_bounds: list[float], out_dir, name: str,
+                 width: int = 480) -> list[str]:
+    """Open/mid/close frame per detected scene + extra when scenes are long.
+
+    One frame per scene is too little visual info — see docs/architecture.md.
+    """
+    from .probe import ff_duration
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dur = ff_duration(src)
+    bounds = [0.0] + [b for b in scene_bounds if 0 < b < dur] + [dur]
+    paths = []
+    for i in range(len(bounds) - 1):
+        a, b = bounds[i], bounds[i + 1]
+        mid = (a + b) / 2
+        shots = [(a + 0.2, "open"), (mid, "mid")]
+        if b - a > 30:  # long scenes get a third look
+            shots.append((b - 0.5, "close"))
+        for t, tag in shots:
+            dst = out_dir / f"{name}_s{i:02d}_{tag}.jpg"
+            frame_at(src, t, dst, width=width)
+            paths.append(str(dst))
+    return paths
