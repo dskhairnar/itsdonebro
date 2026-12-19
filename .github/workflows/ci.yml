@@ -18,7 +18,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - uses: FedericoCarboni/setup-ffmpeg@v3
+      - name: Install FFmpeg
+        run: |
+          case "$RUNNER_OS" in
+            Linux)   sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg ;;
+            macOS)   brew install ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+          ffmpeg -version | head -1
       - run: |
           cd engine/python
           pip install -e '.[dev]' pytest
@@ -40,7 +47,14 @@ jobs:
         with: { node-version: 20, cache: pnpm }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - uses: FedericoCarboni/setup-ffmpeg@v3
+      - name: Install FFmpeg
+        run: |
+          case "$RUNNER_OS" in
+            Linux)   sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg ;;
+            macOS)   brew install ffmpeg ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+          esac
+          ffmpeg -version | head -1
       - run: pnpm install
       - run: pnpm --filter itsdonebro build
       - name: Unit tests (path confinement, error handling)
