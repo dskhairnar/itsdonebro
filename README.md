@@ -11,7 +11,7 @@ mixing and rendering. Nothing uploads anywhere.
 
 ```
 You ──► AI agent (Claude or any MCP-compatible agent)
-        └── FrameFlow-style editing Skill  (workflow + your approvals)
+        └── video-editor Skill            (workflow + your approvals)
             └── itsdonebro MCP server      (structured tools over STDIO)
                 └── Python engine          (FFmpeg · whisper · Pillow)
                     └── Your disk          (footage, project, previews, exports)
@@ -25,8 +25,8 @@ You ──► AI agent (Claude or any MCP-compatible agent)
 | `packages/mcp-server` | The `itsdonebro` npm package: MCP server (stdio) + engine bootstrap; bundles the engine and skill |
 | `packages/skill/video-editor` | The agent skill: 7-stage editing workflow |
 | `packages/schemas` | project / clip / timeline JSON schemas |
-| `engine/python` | The `frameflow` editing engine (uv package) |
-| `docs/` | Install, architecture, MCP config, development |
+| `engine/python` | The itsdonebro engine: Python package that does the cutting and rendering (internal module name `frameflow`) |
+| `docs/` | Install, compatibility, architecture, MCP config, development |
 | `examples/` | Sample project manifest |
 | `tests/` | Integration tests + fixtures |
 
@@ -37,7 +37,8 @@ claude mcp add --scope user itsdonebro -- npx -y itsdonebro
 ```
 
 Then ask Claude: *"Edit the videos in ~/Downloads/travel-day-1"*.
-Needs Node 20+, FFmpeg, and Python 3.10+ or uv. The engine and the editing
+Needs Node 20+, FFmpeg, and Python 3.10+ or uv (macOS and Linux supported,
+Windows experimental; see [docs/compatibility.md](docs/compatibility.md)). The engine and the editing
 guide are bundled in the npm package and install themselves on first use.
 Full guide: https://www.itsdonebro.dev/docs · `docs/installation.md`.
 

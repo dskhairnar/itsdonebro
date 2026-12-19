@@ -6,7 +6,9 @@
 claude mcp add --scope user itsdonebro -- npx -y itsdonebro
 ```
 
-Requirements: Node.js 20+, FFmpeg, and Python 3.10+ **or** uv.
+Requirements: Node.js 20+, FFmpeg, and Python 3.10+ **or** uv. See
+[compatibility.md](compatibility.md) for supported systems, agents and
+first-run download sizes.
 
 What happens:
 
@@ -26,7 +28,7 @@ npx -y itsdonebro setup --transcribe  # pre-install everything now
 | Env var | Purpose |
 |---|---|
 | `ITSDONEBRO_HOME` | Engine location (default `~/.itsdonebro`) |
-| `FRAMEFLOW_BIN` | Use your own `frameflow` binary instead of the managed engine |
+| `ITSDONEBRO_ENGINE_BIN` | Use your own engine binary instead of the managed one (`FRAMEFLOW_BIN` still works but is deprecated) |
 
 Other MCP clients: run the same command, `npx -y itsdonebro`, as a stdio server.
 

@@ -5,13 +5,13 @@
   "type": "module",
   "main": "dist/index.js",
   "bin": { "itsdonebro": "dist/cli.js" },
-  "files": ["dist", "engine", "skill", "README.md", "LICENSE", "NOTICE"],
+  "files": ["dist", "!dist/**/*.test.*", "engine", "skill", "README.md", "LICENSE", "NOTICE"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "bundle": "node scripts/bundle-assets.mjs",
     "prepack": "node scripts/bundle-assets.mjs && tsc -p tsconfig.json",
     "dev": "tsx src/cli.ts",
-    "test": "node --test dist/**/*.test.js",
+    "test": "tsc -p tsconfig.json && node --test dist/engine.test.js",
     "lint": "tsc --noEmit"
   },
   "keywords": ["mcp", "model-context-protocol", "claude-code", "video-editing", "ffmpeg", "whisper", "local-first", "ai-agent"],

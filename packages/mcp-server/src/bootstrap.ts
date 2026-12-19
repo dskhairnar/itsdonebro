@@ -43,18 +43,45 @@ function hint(tool: string): string {
   return INSTALL_HINTS[tool]?.[process.platform] ?? INSTALL_HINTS[tool]?.linux ?? "";
 }
 
-/** Find a Python >= 3.10 interpreter. Returns [command, version] or null. */
-async function findPython(): Promise<[string, string] | null> {
+interface PythonInfo {
+  cmd: string;
+  version: string;
+  /** venv + ensurepip importable, i.e. `python -m venv` will work. */
+  canVenv: boolean;
+}
+
+/**
+ * Find a Python >= 3.10 interpreter, preferring one that can create venvs.
+ * Debian/Ubuntu ship python3 without venv/ensurepip (python3-venv package),
+ * so a version check alone isn't enough.
+ */
+async function findPython(): Promise<PythonInfo | null> {
   const candidates = IS_WIN
     ? ["py", "python", "python3"]
     : ["python3.13", "python3.12", "python3.11", "python3.10", "python3", "python"];
+  const probe =
+    "import sys,importlib.util as u;" +
+    "ok=all(u.find_spec(m) for m in ('venv','ensurepip'));" +
+    "print('%d.%d.%d %d'%(sys.version_info[:3]+(ok,)))";
+  let fallback: PythonInfo | null = null;
   for (const c of candidates) {
-    const v = await which(c, ["-c", "import sys;print('%d.%d.%d'%sys.version_info[:3])"]);
-    if (!v) continue;
-    const [maj, min] = v.split(".").map(Number);
-    if (maj === 3 && min >= 10) return [c, v];
+    const out = await which(c, ["-c", probe]);
+    if (!out) continue;
+    const [version, ok] = out.split(" ");
+    const [maj, min] = version.split(".").map(Number);
+    if (maj !== 3 || min < 10) continue;
+    const info = { cmd: c, version, canVenv: ok === "1" };
+    if (info.canVenv) return info;
+    fallback ??= info;
   }
-  return null;
+  return fallback;
+}
+
+function venvHint(py: PythonInfo): string {
+  const [maj, min] = py.version.split(".");
+  return process.platform === "linux"
+    ? `sudo apt install python${maj}.${min}-venv   (or python3-venv) — or install uv: curl -LsSf https://astral.sh/uv/install.sh | sh`
+    : `reinstall Python with venv support, or install uv: ${hint("python").split("— or install uv: ")[1] ?? "https://docs.astral.sh/uv/"}`;
 }
 
 export async function checkPrereqs(): Promise<Check[]> {
@@ -77,9 +104,14 @@ export async function checkPrereqs(): Promise<Check[]> {
       fix: ffprobe ? undefined : hint("ffmpeg"),
     },
     {
-      name: "python runtime", ok: !!(uv || py),
-      detail: uv ? `uv (${uv})` : py ? `${py[0]} ${py[1]}` : "need uv or Python >= 3.10",
-      fix: uv || py ? undefined : hint("python"),
+      name: "python runtime",
+      ok: !!(uv || py?.canVenv),
+      detail: uv
+        ? `uv (${uv})`
+        : py
+          ? `${py.cmd} ${py.version}${py.canVenv ? "" : " — but its venv module is missing"}`
+          : "need uv or Python >= 3.10",
+      fix: uv || py?.canVenv ? undefined : py ? venvHint(py) : hint("python"),
     },
   ];
   return checks;
@@ -139,8 +171,10 @@ async function run(cmd: string, args: string[]): Promise<void> {
   try {
     await execFileP(cmd, args, { maxBuffer: 64 * 1024 * 1024, timeout: 30 * 60_000 });
   } catch (e) {
-    const err = e as { stderr?: string; message: string };
-    throw new Error(`${cmd} failed: ${(err.stderr || err.message).slice(-2000)}`);
+    // Python reports some failures (e.g. missing ensurepip) on stdout.
+    const err = e as { stderr?: string; stdout?: string; message: string };
+    const detail = [err.stderr, err.stdout].filter((x) => x && x.trim()).join("\n").trim() || err.message;
+    throw new Error(`${cmd} ${args[0] ?? ""} failed:\n${detail.slice(-2000)}`);
   }
 }
 
@@ -168,7 +202,13 @@ async function install(extras: Extra[]): Promise<string> {
     if (!py) {
       throw new Error(`No Python >= 3.10 or uv found. Install one: ${hint("python")}`);
     }
-    if (!existsSync(venvBin(venv, "python"))) await run(py[0], ["-m", "venv", venv]);
+    if (!py.canVenv) {
+      throw new Error(`${py.cmd} ${py.version} can't create virtual environments (venv/ensurepip missing). Fix: ${venvHint(py)}`);
+    }
+    if (!existsSync(venvBin(venv, "python"))) {
+      rmSync(venv, { recursive: true, force: true }); // clear a half-created venv from an interrupted run
+      await run(py.cmd, ["-m", "venv", venv]);
+    }
     await run(venvBin(venv, "python"), ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", spec]);
   }
   if (!existsSync(frameflow)) throw new Error(`engine install finished but ${frameflow} is missing`);
@@ -181,12 +221,13 @@ let inflight: Promise<string> | null = null;
 
 /**
  * Resolve the frameflow binary, installing the bundled engine into
- * ~/.itsdonebro/engine/<version>/venv on first use. FRAMEFLOW_BIN wins
+ * ~/.itsdonebro/engine/<version>/venv on first use. ITSDONEBRO_ENGINE_BIN (or legacy FRAMEFLOW_BIN) wins
  * (repo checkouts / custom installs). Extras are added incrementally —
  * faster-whisper is only pulled in when transcription is first requested.
  */
 export async function ensureEngine(extras: Extra[] = []): Promise<string> {
-  if (process.env.FRAMEFLOW_BIN) return process.env.FRAMEFLOW_BIN;
+  const override = engineOverride();
+  if (override) return override;
   const frameflow = venvBin(join(engineHome(), "venv"), "frameflow");
   const have = readMarker();
   const satisfied = (m: Marker | null) =>
@@ -211,5 +252,10 @@ export async function ensureEngine(extras: Extra[] = []): Promise<string> {
 }
 
 export function engineStatus(): { home: string; installed: Marker | null; override?: string } {
-  return { home: engineHome(), installed: readMarker(), override: process.env.FRAMEFLOW_BIN };
+  return { home: engineHome(), installed: readMarker(), override: engineOverride() };
+}
+
+/** User-supplied engine binary. FRAMEFLOW_BIN is the deprecated pre-0.1 name. */
+export function engineOverride(): string | undefined {
+  return process.env.ITSDONEBRO_ENGINE_BIN || process.env.FRAMEFLOW_BIN || undefined;
 }

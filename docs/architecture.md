@@ -12,7 +12,7 @@ design target, not a measured token claim).
 Agent (Claude or any MCP-compatible agent)
   └─ packages/skill/video-editor   conversational editing workflow
        └─ packages/mcp-server      TypeScript MCP server (STDIO)
-            └─ engine/python       frameflow engine → ffmpeg/ffprobe
+            └─ engine/python       itsdonebro engine → ffmpeg/ffprobe
                  └─ local disk     footage (read-only) + project dir
 ```
 
@@ -23,13 +23,13 @@ Agent (Claude or any MCP-compatible agent)
    frame sampling, quality metrics, timestamp matching, cutting, mixing,
    rendering, export validation.
 2. **MCP server** — small targeted tools returning *references and
-   summaries, never whole files*. Confined to the project dir; fixed
-   `frameflow` subcommands; no arbitrary shell.
+   summaries, never whole files*. Confined to the project dir (symlinks
+   included); a fixed allowlist of engine subcommands; no arbitrary shell.
 3. **Skill** — storytelling, questionnaires, creative choices, approvals.
 
 ## Two-pass analysis
 
-**Pass 1 — automatic, no agent** (`frameflow analyze`):
+**Pass 1 — automatic, no agent** (the `analyze_media` tool):
 inventory → cached transcripts → scene detection → scene frames
 (open/mid/close + extras on long scenes) → quality flags → review report →
 Level-3 project summary. Results are cached by file-md5 + settings hash —

@@ -6,6 +6,11 @@
 - Add an MCP tool: extend `packages/mcp-server/src/tools/index.ts` and add a
   matching subcommand in `engine/python/src/frameflow/cli.py`. Keep the
   allowlist in `src/engine.ts` updated.
+- The engine's Python module and CLI are still named `frameflow`
+  internally; user-facing text says "itsdonebro engine".
+- `pnpm --filter itsdonebro test` runs the server unit tests;
+  `node packages/mcp-server/scripts/e2e.mjs <tgz> <footage-dir>` runs the
+  packed tarball end to end over MCP stdio (CI does this on every OS).
 - Schemas for project/clip/timeline live in `packages/schemas` — keep
   engine output conforming.
 
@@ -14,7 +19,7 @@
 ```bash
 ./scripts/setup.sh
 claude mcp add itsdonebro-dev \
-  -e FRAMEFLOW_BIN=$PWD/engine/python/.venv/bin/frameflow \
+  -e ITSDONEBRO_ENGINE_BIN=$PWD/engine/python/.venv/bin/frameflow \
   -- node $PWD/packages/mcp-server/dist/cli.js
 ```
 

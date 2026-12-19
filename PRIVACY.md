@@ -17,7 +17,7 @@ the engine lives in `~/.itsdonebro`. Delete them whenever you like.
 |---|---|---|
 | Installing / updating | npm registry (the package), PyPI (engine dependencies) | Standard package-download requests |
 | First transcription | Hugging Face (Whisper model download, via faster-whisper) | A model-download request. **No audio is sent;** transcription runs locally |
-| `fetch_music` | The URL your agent chose, after asking you | A download request identifying itself as `itsdonebro-frameflow` |
+| `fetch_music` | The URL your agent chose, after asking you | A download request identifying itself as `itsdonebro-engine` |
 
 No footage, audio, transcript or project data is ever uploaded by
 itsdonebro.

@@ -36,7 +36,7 @@ npx -y itsdonebro setup --transcribe  # pre-install everything now
 | Variable | Purpose |
 |---|---|
 | `ITSDONEBRO_HOME` | Where the managed engine lives (default `~/.itsdonebro`) |
-| `FRAMEFLOW_BIN` | Use your own `frameflow` binary instead of the managed engine |
+| `ITSDONEBRO_ENGINE_BIN` | Use your own engine binary instead of the managed one (`FRAMEFLOW_BIN` still works but is deprecated) |
 
 ## Privacy & license
 

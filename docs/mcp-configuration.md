@@ -1,8 +1,9 @@
 # MCP configuration
 
-The server runs on STDIO (`npx -y itsdonebro`) and shells out to the
-`frameflow` CLI. By default it uses the managed engine it installs into
-`~/.itsdonebro/engine/<version>/venv`; `FRAMEFLOW_BIN` overrides that.
+The server runs on STDIO (`npx -y itsdonebro`) and runs the local
+itsdonebro engine as a subprocess. By default it uses the managed engine it
+installs into `~/.itsdonebro/engine/<version>/venv`; `ITSDONEBRO_ENGINE_BIN`
+overrides that.
 
 ```json
 { "mcpServers": { "itsdonebro": { "command": "npx", "args": ["-y", "itsdonebro"] } } }
