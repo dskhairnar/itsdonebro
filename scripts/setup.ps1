@@ -5,7 +5,7 @@ foreach ($c in "node","pnpm","ffmpeg","ffprobe","python") {
   if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "MISSING: $c" }
 }
 pnpm install
-pnpm --filter @itsdonebro/mcp-server build
+pnpm --filter itsdonebro build
 Set-Location engine/python
 python -m venv .venv
 .\.venv\Scripts\pip install -e ".[transcribe,dev]"

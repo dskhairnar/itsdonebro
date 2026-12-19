@@ -1,15 +1,26 @@
 {
-  "name": "@itsdonebro/mcp-server",
+  "name": "itsdonebro",
   "version": "0.1.0",
+  "description": "Local, agent-directed video editing. MCP server + bundled Python engine — your agent directs, your machine edits.",
   "type": "module",
   "main": "dist/index.js",
-  "bin": { "itsdonebro-mcp": "dist/index.js" },
+  "bin": { "itsdonebro": "dist/cli.js" },
+  "files": ["dist", "engine", "skill", "README.md", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "dev": "tsx src/index.ts",
+    "bundle": "node scripts/bundle-assets.mjs",
+    "prepack": "node scripts/bundle-assets.mjs && tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
     "test": "node --test dist/**/*.test.js",
     "lint": "tsc --noEmit"
   },
+  "keywords": ["mcp", "model-context-protocol", "claude-code", "video-editing", "ffmpeg", "whisper", "local-first", "ai-agent"],
+  "homepage": "https://www.itsdonebro.dev",
+  "repository": { "type": "git", "url": "git+https://github.com/dskhairnar/itsdonebro.git", "directory": "packages/mcp-server" },
+  "bugs": "https://github.com/dskhairnar/itsdonebro/issues",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "publishConfig": { "access": "public", "provenance": true },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
     "zod": "^3.24.1"

@@ -22,7 +22,7 @@ You ──► AI agent (Claude or any MCP-compatible agent)
 | Path | What |
 |---|---|
 | `apps/website` | Docs + landing site (Next.js) — explains, never edits |
-| `packages/mcp-server` | Local MCP server (TypeScript, STDIO) |
+| `packages/mcp-server` | The `itsdonebro` npm package: MCP server (stdio) + engine bootstrap; bundles the engine and skill |
 | `packages/skill/video-editor` | The agent skill: 7-stage editing workflow |
 | `packages/schemas` | project / clip / timeline JSON schemas |
 | `engine/python` | The `frameflow` editing engine (uv package) |
@@ -33,12 +33,15 @@ You ──► AI agent (Claude or any MCP-compatible agent)
 ## Quick start
 
 ```bash
-./scripts/setup.sh          # node deps + python env + ffmpeg check
+claude mcp add --scope user itsdonebro -- npx -y itsdonebro
 ```
 
-Then configure your agent's MCP to run
-`node packages/mcp-server/dist/index.js` and install the skill from
-`packages/skill/video-editor`. Details: `docs/getting-started.md`.
+Then ask Claude: *"Edit the videos in ~/Downloads/travel-day-1"*.
+Needs Node 20+, FFmpeg, and Python 3.10+ or uv. The engine and the editing
+guide are bundled in the npm package and install themselves on first use.
+Full guide: https://www.itsdonebro.dev/docs · `docs/installation.md`.
+
+Hacking on itsdonebro itself? See `docs/development.md` and `CONTRIBUTING.md`.
 
 ## Principles
 

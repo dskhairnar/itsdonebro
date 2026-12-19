@@ -1,17 +1,11 @@
 # Getting started
 
-1. `./scripts/setup.sh`
-2. Add the MCP server to your agent config:
+1. Connect: `claude mcp add --scope user itsdonebro -- npx -y itsdonebro`
+2. In Claude Code, run `/mcp` and check that `itsdonebro` shows as connected.
+3. Ask: "Edit the videos in /path/to/footage", or use the `edit-my-vlog` MCP prompt.
 
-```json
-"itsdonebro": {
-  "command": "node",
-  "args": ["/path/to/itsdonebro/packages/mcp-server/dist/index.js"],
-  "env": { "FRAMEFLOW_BIN": "/path/to/itsdonebro/engine/python/.venv/bin/frameflow" }
-}
-```
+The agent reads the bundled editing guide (`get_editing_guide`), creates a
+project, analyzes locally, and asks for your approval at three checkpoints
+(story, first cut, music) before the final render.
 
-3. Install the skill: copy `packages/skill/video-editor` into your agent's
-   skills dir (e.g. `~/.agents/skills/video-editor`).
-4. Ask the agent: "edit the video in /path/to/footage" — or invoke the
-   `edit-my-vlog` MCP prompt.
+Developing locally instead? See `docs/development.md`.
