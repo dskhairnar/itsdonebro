@@ -29,7 +29,7 @@ jobs:
       - run: |
           cd engine/python
           pip install -e '.[dev]' pytest
-          python -m pytest ../../tests/integration -x
+          python -m pytest ../../tests/integration ../../tests/unit -x
 
   mcp-server-os:
     name: mcp-server (${{ matrix.os }})

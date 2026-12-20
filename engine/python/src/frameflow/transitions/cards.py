@@ -5,6 +5,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from frameflow.fonts import load_font
+
 GOLD = (212, 175, 55, 255)
 WHITE = (255, 255, 255, 255)
 
@@ -15,11 +17,7 @@ STYLES = {
 
 
 def _font(style: str, size: int) -> ImageFont.FreeTypeFont:
-    if style == "poppins":
-        local = Path(__file__).parents[4] / "fonts" / "Poppins-Bold.ttf"
-        if local.exists():
-            return ImageFont.truetype(str(local), size)
-    return ImageFont.truetype("/System/Library/Fonts/SFNS.ttf", size)
+    return load_font(size, "bold" if style == "poppins" else "regular")
 
 
 def _spaced(d, xy, text, f, fill, tracking):

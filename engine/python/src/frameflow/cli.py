@@ -9,6 +9,13 @@ Every command prints a JSON result to stdout.
     frameflow inspect-media PROJECT_DIR
     frameflow thumbnails PROJECT_DIR
     frameflow transcribe PROJECT_DIR [--model small] [--lang hi]
+                         [--profile default|mixed] [--words]
+    frameflow transcribe-window FILE --start S --end E --out FILE [--words]
+    frameflow snap-cuts WORDS_JSON --start S --end E
+    frameflow find-silences FILE [--min 0.4] [--db -35]
+    frameflow captions SPEC_JSON            # animated key-line captions
+    frameflow title-card SPEC_JSON --out FILE
+    frameflow qa-sheet FILE --out sheet.png [--joins 12.5,40]
     frameflow read-transcript FILE --out transcripts/name.txt
     frameflow review PROJECT_DIR
     frameflow storyboard PROJECT_DIR --scenes scenes.json
@@ -47,6 +54,32 @@ def main() -> int:
 
     p = sub.add_parser("transcribe"); p.add_argument("project")
     p.add_argument("--model", default="small"); p.add_argument("--lang", default=None)
+    p.add_argument("--profile", choices=["default", "mixed"], default="default")
+    p.add_argument("--words", action="store_true")
+
+    p = sub.add_parser("transcribe-window"); p.add_argument("file")
+    p.add_argument("--start", type=float, required=True)
+    p.add_argument("--end", type=float, required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--model", default="small"); p.add_argument("--lang", default=None)
+    p.add_argument("--profile", choices=["default", "mixed"], default="default")
+    p.add_argument("--words", action="store_true")
+
+    p = sub.add_parser("snap-cuts"); p.add_argument("words")
+    p.add_argument("--start", type=float, required=True)
+    p.add_argument("--end", type=float, required=True)
+    p.add_argument("--min-gap", type=float, default=0.6)
+
+    p = sub.add_parser("find-silences"); p.add_argument("file")
+    p.add_argument("--min", type=float, default=0.4)
+    p.add_argument("--db", type=float, default=-35.0)
+
+    p = sub.add_parser("captions"); p.add_argument("spec")
+    p = sub.add_parser("title-card"); p.add_argument("spec")
+    p.add_argument("--out", required=True); p.add_argument("--dur", type=float, default=7.0)
+
+    p = sub.add_parser("qa-sheet"); p.add_argument("file")
+    p.add_argument("--out", required=True); p.add_argument("--joins", default="")
 
     p = sub.add_parser("read-transcript"); p.add_argument("file")
     p.add_argument("--out", required=True)
@@ -78,6 +111,7 @@ def main() -> int:
     p.add_argument("--music", default=None)
     p.add_argument("--music-vol", type=float, default=0.35)
     p.add_argument("--no-duck", action="store_true")
+    p.add_argument("--xfade-dur", type=float, default=0.4)
     p.add_argument("--cards", default=None)
     p.add_argument("--intro", action="store_true")
     p.add_argument("--out", default=None)
@@ -154,10 +188,54 @@ def main() -> int:
             name = Path(row["file"]).stem.replace(" ", "_").replace("(", "").replace(")", "")
             out = Path(m["transcripts_dir"]) / f"{name}.txt"
             if not out.exists():
-                whisper_transcriber.transcribe(row["path"], out,
-                                               args.model, args.lang)
+                whisper_transcriber.transcribe(row["path"], out, args.model,
+                                               args.lang, args.profile, args.words)
             done.append(str(out))
         _emit({"transcripts": done})
+
+    elif args.cmd == "transcribe-window":
+        from frameflow.transcription import whisper_transcriber
+        rows = whisper_transcriber.transcribe(
+            args.file, args.out, args.model, args.lang, args.profile, args.words,
+            window=(args.start, args.end))
+        _emit({"transcript": args.out, "segments": len(rows),
+               "words_file": str(Path(args.out).with_suffix(".words.json"))
+               if args.words else None})
+
+    elif args.cmd == "snap-cuts":
+        from frameflow.editing import snap
+        data = json.loads(Path(args.words).read_text())
+        words = snap.flatten_words(data) if data and isinstance(data[0], dict) else data
+        s, e = snap.snap_range(args.start, args.end, words, args.min_gap)
+        _emit({"start": s, "end": e})
+
+    elif args.cmd == "find-silences":
+        from frameflow.editing import silence
+        sil = silence.find_silences(args.file, args.min, args.db)
+        _emit({"silences": sil, "keep": silence.keep_ranges(
+            probe.ff_duration(args.file), sil)})
+
+    elif args.cmd == "captions":
+        from frameflow.captions import animated
+        spec = json.loads(Path(args.spec).read_text())
+        out = animated.render_captioned(
+            spec["src"], spec["start"], spec["end"], spec.get("captions", []),
+            spec["out"], grade=spec.get("grade", "warm"),
+            push_in=spec.get("push_in", True),
+            clean_voice=spec.get("clean_voice", True), mute=spec.get("mute", False))
+        _emit({"clip": str(out), "duration_s": probe.ff_duration(out)})
+
+    elif args.cmd == "title-card":
+        from frameflow.captions import animated
+        spec = json.loads(Path(args.spec).read_text())
+        lines = spec["lines"] if isinstance(spec, dict) else spec
+        out = animated.render_title_card(args.out, lines, args.dur)
+        _emit({"clip": str(out)})
+
+    elif args.cmd == "qa-sheet":
+        from frameflow.rendering.export_validator import qa_sheet
+        joins = [float(x) for x in args.joins.split(",") if x.strip()]
+        _emit({"sheet": str(qa_sheet(args.file, args.out, joins))})
 
     elif args.cmd == "read-transcript":
         f = Path(args.file)
@@ -221,7 +299,8 @@ def main() -> int:
                     continue
                 name = Path(row["file"]).stem.replace(" ", "_").replace("(", "").replace(")", "")
                 out = Path(m["transcripts_dir"]) / f"{name}.txt"
-                settings = {"model": args.model, "lang": args.lang}
+                settings = {"model": args.model, "lang": args.lang,
+                            "profile": "default"}
                 segs, hit = cache.get_or_compute(
                     "transcripts", row["md5"], settings,
                     lambda r=row, o=out: whisper_transcriber.transcribe(
@@ -331,7 +410,9 @@ def main() -> int:
                 src = Path(c["src"])
             dst = Path(m["clips_dir"]) / name
             clip_cutter.cut(src, dst, c["in_s"], c["out_s"],
-                            c["flip"], c["brighten"])
+                            c["flip"], c["brighten"],
+                            mute=c.get("mute", False),
+                            clean_voice=c.get("clean_voice", False))
             c["cut_file"] = str(dst)
             made.append(c)
         tl = timeline_builder.build(
@@ -354,7 +435,8 @@ def main() -> int:
         preview_renderer.render_preview(
             clips, out, cards=cards, intro_png=intro,
             music=args.music, music_vol=args.music_vol,
-            duck=not args.no_duck, transition=args.transition)
+            duck=not args.no_duck, transition=args.transition,
+            xfade_dur=args.xfade_dur)
         _emit({"preview": str(out),
                "duration_s": probe.ff_duration(out)})
 

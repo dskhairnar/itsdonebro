@@ -6,6 +6,34 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Animated key-line captions and animated title cards:
+  `render_captioned_clip` and `make_title_card` (word-by-word, warm grade,
+  slow push-in), drawn with Pillow because many ffmpeg builds lack `drawtext`.
+- `transcribe_media` `profile: "mixed"` and `words`, plus `transcribe_window`,
+  for code-switched speech (Hindi + English) and long clips.
+- `snap_cuts` (cut on pauses so sentences finish) and `find_silences`.
+- `qa_export`: measured checks on the delivered file (decode, length, A/V
+  sync, loudness, true peak) and a contact sheet of every join.
+- Per-block `mute` and `clean_voice` in the edit plan.
+- `xfade_dur` and any ffmpeg `xfade` name for transitions (calm pieces
+  want `fadeblack`/`dissolve` at about 1 s).
+- Skill: `references/field-notes.md` and `workflows/styles.md` (lessons from
+  real edits), plus caption, privacy and mood questions in the questionnaires.
+  Workprint-first and verify-the-delivered-file practices follow ideas from
+  the open-source make-the-film skill; Smart Cut-style tightening was inspired
+  by Klipeo's product page (ideas only, no code or text reused).
+
+### Fixed
+- Cut clips keep square pixels (`setsar=1`); a drifting SAR made `concat`
+  refuse to join clips.
+- Cards no longer crash on Windows/Linux: fonts resolve per platform and fall
+  back to Pillow's built-in font.
+- Music bed loops are crossfaded and end on a fade-out; `.m4a` names get AAC
+  instead of failing on PCM.
+- `validate-export` now measures the file instead of only checking size and
+  resolution.
+
 ## [0.1.0] - Unreleased (first npm release)
 
 ### Added

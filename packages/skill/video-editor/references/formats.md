@@ -15,6 +15,9 @@
 }
 ```
 
+Optional per block: `"mute": true` (silence the audio, keep the stream) and
+`"clean_voice": true` (denoise, compress, level the voice).
+
 `flip` = pixels stored upside-down (verified on raw_*.jpg, NOT the rotation
 tag). `brighten` = visibly too dark on the contact sheet. `title` = flash
 this chapter's card at the start of the first range.
@@ -38,3 +41,18 @@ this chapter's card at the start of the first range.
 
 Maps the first cut file of each chapter to its card PNG. The renderer
 overlays each card for ~3.8 s at the clip start.
+
+## render_captioned_clip captions
+
+```json
+[{"text": "I don't need anyone.", "start": 111.6, "end": 113.6,
+  "emph": ["anyone"], "hold": 1.0}]
+```
+
+`start`/`end` are when the words are spoken, in **source** seconds. `emph`
+words (plain, no punctuation) glow gold. Output: a finished 1080p30 clip.
+
+## Word timings (`*.words.json`)
+
+`[{"start","end","text","words":[[start,end,"word"],...]}, ...]` written by
+`transcribe_media(words: true)` or `transcribe_window`. Input to `snap_cuts`.

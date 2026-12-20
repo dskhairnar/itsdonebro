@@ -1,4 +1,8 @@
-"""xfade/acrossfade chain builder for crossfade transitions."""
+"""xfade/acrossfade chain builder for crossfade transitions.
+
+Any ffmpeg xfade name works. For calm pieces use `fadeblack` (dip through
+black) or `dissolve` at 0.8-1.2 s; `fade`/0.4 s suits upbeat vlogs.
+"""
 from __future__ import annotations
 
 

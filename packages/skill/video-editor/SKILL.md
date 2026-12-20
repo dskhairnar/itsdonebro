@@ -28,6 +28,13 @@ Hard rules:
   music). Each approval is recorded via `save_editing_decisions`.
 - **Never overwrite originals.** Source dir is read-only; everything is
   cut into `clips/`.
+- **Private moments.** Scan transcripts for private conversations and
+  calls. Mute them (`mute: true`) or drop them, and ask about anything
+  ambiguous. See `references/field-notes.md`.
+- **Sentences finish.** Cut on pauses (`snap_cuts`), never mid-sentence.
+- **Workprint first.** Show a quick full-length preview before polishing.
+- **Verify the delivered file** with `qa_export`; say what you did not check
+  (for example, that you could not listen to the audio).
 - **Don't claim playback.** When handing a preview, give the path/URI —
   only say it's watchable inline if the host actually supports it.
 
@@ -70,6 +77,10 @@ Propose a storyboard: ordered scenes, chapter labels (time · activity),
 target duration, one-paragraph feel summary. Save with
 `generate_storyboard`.
 
+Mixed-language speech (e.g. Hindi + English): `transcribe_media` with model
+`large-v3`, `language` set and `profile: "mixed"`. For long clips use
+`transcribe_window` on candidate passages. Details: `references/field-notes.md`.
+
 ## Stage 3 — Editing brief questionnaire (checkpoint 1)
 
 Ask the questions in `questionnaires/q1-story.md`. Record the answers via
@@ -81,7 +92,11 @@ Ask the questions in `questionnaires/q1-story.md`. Record the answers via
    `references/formats.md`).
 2. `configure_intro`/`configure_outro` and chapter `make-card` assets as
    requested.
-3. `cut_clips` → `render_preview` (transition none, no music yet).
+3. `cut_clips` → `render_preview` (transition none, no music yet). Use
+   `snap_cuts` for talking ranges, `find_silences` to tighten. For a
+   calm/captioned style build sections with `render_captioned_clip` and
+   `make_title_card` (named `NNN_name.mov` in `clips/`); see
+   `workflows/styles.md`.
 4. Give the user the preview path (`get_preview_asset`). Collect feedback.
 
 ## Stage 5 — Visual refinement (checkpoint 2)
@@ -111,7 +126,8 @@ Ask `questionnaires/q3-music.md`.
 ## Stage 7 — Final export
 
 1. Ask for final approval; record it.
-2. `render_final` → check `validation` (1920x1080, sane duration/size).
+2. `render_final` → check `validation`, then `qa_export` and look at the
+   join sheet. Fix, re-render, re-check.
 3. Write `exports/YOUTUBE.txt` (title, description, chapters, music
    credits). Copy each track's `attribution_text` from its
    `.license.json` exactly; list user-supplied tracks as such.
@@ -123,5 +139,7 @@ Ask `questionnaires/q3-music.md`.
 ## File formats
 
 `references/formats.md` — edit_plan.json, scenes.json, cards_map.json.
+`references/field-notes.md` — lessons from real edits (read once per project).
+`workflows/styles.md` — energetic vs peaceful recipes.
 `questionnaires/` — the three question sets verbatim.
 `workflows/` — per-stage detail when this file isn't enough.

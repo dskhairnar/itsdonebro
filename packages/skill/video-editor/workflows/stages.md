@@ -24,3 +24,9 @@ brief says so or when a late clip answers an early question.
 One continuous bed is the vlog standard; per-scene tracks only if the user
 asks for mood shifts. Ducking (sidechaincompress) is on by default — the
 bed sits at ~35% and drops under speech automatically.
+
+## Fixing a first cut that "isn't understandable"
+
+Usually sentences chopped mid-word or too many near-duplicate takes. Re-cut
+with `snap_cuts`, keep the last take, and drop clips the user named. Then
+re-check the length target: cuts shorten the video.

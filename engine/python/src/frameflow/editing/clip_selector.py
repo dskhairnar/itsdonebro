@@ -13,6 +13,8 @@ def select(plan: dict) -> list[dict]:
                 "slug": block["slug"], "range_i": ri,
                 "flip": block.get("flip", False),
                 "brighten": block.get("brighten", False),
+                "mute": block.get("mute", False),
+                "clean_voice": block.get("clean_voice", False),
                 "chapter": block.get("chapter") if ri == 1 else None,
                 "title": bool(block.get("title")) and ri == 1,
             })

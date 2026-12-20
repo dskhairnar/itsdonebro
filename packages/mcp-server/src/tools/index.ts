@@ -15,6 +15,13 @@ export interface ToolDef {
   run: (args: Record<string, unknown>) => Promise<unknown>;
 }
 
+const transitionArg = z
+  .string()
+  .regex(/^[a-z0-9]+$/)
+  .default("none")
+  .describe("none, or any ffmpeg xfade name. Calm/peaceful: fadeblack or dissolve with xfade_dur 0.8-1.2. Upbeat: fade, 0.4.");
+const xfadeArg = z.number().min(0.1).max(3).default(0.4).describe("Crossfade seconds (ignored when transition is none)");
+
 const projectArg = {
   project_dir: z.string().describe("Absolute path to the project directory (contains project.json)"),
 };
@@ -98,9 +105,14 @@ export const tools: ToolDef[] = [
       ...projectArg,
       model: z.string().default("small"),
       language: z.string().optional(),
+      profile: z.enum(["default", "mixed"]).default("default")
+        .describe("mixed = code-switched speech (e.g. Hindi+English): VAD off, no context carry-over. Use with model large-v3 and an explicit language; the default profile dropped/translated half the speech and looped phrases."),
+      words: z.boolean().default(false).describe("Also save per-word timings (<name>.words.json) for snap_cuts"),
     },
     run: (a) => {
-      const args = ["transcribe", a.project_dir as string, "--model", a.model as string];
+      const args = ["transcribe", a.project_dir as string, "--model", a.model as string,
+        "--profile", a.profile as string];
+      if (a.words) args.push("--words");
       if (a.language) args.push("--lang", a.language as string);
       // Install optional engine extras only for the passes that need them.
       const extras: Extra[] = [];
@@ -117,6 +129,113 @@ export const tools: ToolDef[] = [
       const { readFile } = await import("node:fs/promises");
       const p = insideProject(a.project_dir as string, "transcripts", a.name as string);
       return { transcript: await readFile(p, "utf8") };
+    },
+  },
+
+  {
+    name: "transcribe_window",
+    description:
+      "Transcribe just one time window of a source clip (seconds), with word timings. Use for long clips where a full pass is slow, or to re-check a passage that looked garbled. Times stay in source seconds.",
+    schema: {
+      ...projectArg,
+      file: z.string().describe("Source clip path"),
+      start: z.number(), end: z.number(),
+      out_name: z.string().describe("e.g. clip_104-146.txt, saved under transcripts/"),
+      model: z.string().default("large-v3"),
+      language: z.string().optional(),
+      profile: z.enum(["default", "mixed"]).default("mixed"),
+    },
+    run: (a) => {
+      const out = insideProject(a.project_dir as string, "transcripts", a.out_name as string);
+      const args = ["transcribe-window", a.file as string, "--start", String(a.start), "--end", String(a.end),
+        "--out", out, "--model", a.model as string, "--profile", a.profile as string, "--words"];
+      if (a.language) args.push("--lang", a.language as string);
+      return frameflow(args, ["transcribe"]);
+    },
+  },
+  {
+    name: "snap_cuts",
+    description:
+      "Move a cut's start/end to the nearest pauses between words so sentences finish. Needs a .words.json from transcribe_media(words) or transcribe_window.",
+    schema: {
+      ...projectArg,
+      words_file: z.string().describe("Name of a *.words.json under transcripts/"),
+      start: z.number(), end: z.number(),
+      min_gap: z.number().default(0.6),
+    },
+    run: (a) => frameflow(["snap-cuts", insideProject(a.project_dir as string, "transcripts", a.words_file as string),
+      "--start", String(a.start), "--end", String(a.end), "--min-gap", String(a.min_gap)]),
+  },
+  {
+    name: "find_silences",
+    description:
+      "List dead-air stretches in a clip (candidates for tightening, not verdicts: a long pause can be the emotional beat) plus the ranges that remain if all were cut.",
+    schema: { file: z.string(), min_len: z.number().default(0.4), noise_db: z.number().default(-35) },
+    run: (a) => frameflow(["find-silences", a.file as string, "--min", String(a.min_len), "--db", String(a.noise_db)]),
+  },
+  {
+    name: "render_captioned_clip",
+    description:
+      "Cut one range of a source clip and burn in animated key-line captions (word-by-word, chosen words in gold), warm grade and slow push-in, with cleaned voice. Output is a ready 1080p30 clip saved in clips/ (use a NNN_name.mov name so render_preview includes it in order). Caption only the lines that matter; times are source seconds.",
+    schema: {
+      ...projectArg,
+      src: z.string().describe("Source clip path"),
+      start: z.number(), end: z.number(),
+      out_name: z.string().describe("e.g. 003_alone.mov"),
+      captions: z.array(z.object({
+        text: z.string(), start: z.number(), end: z.number(),
+        emph: z.array(z.string()).default([]),
+        hold: z.number().default(1.0),
+      })).default([]),
+      grade: z.enum(["warm", "none"]).default("warm"),
+      push_in: z.boolean().default(true),
+      mute: z.boolean().default(false),
+    },
+    run: async (a) => {
+      const { writeFile, mkdir } = await import("node:fs/promises");
+      const out = insideProject(a.project_dir as string, "clips", a.out_name as string);
+      const spec = insideProject(a.project_dir as string, "analysis", `captions_${a.out_name}.json`);
+      await mkdir(insideProject(a.project_dir as string, "analysis"), { recursive: true });
+      await writeFile(spec, JSON.stringify({ src: a.src, start: a.start, end: a.end, out, captions: a.captions,
+        grade: a.grade, push_in: a.push_in, mute: a.mute }));
+      return frameflow(["captions", spec]);
+    },
+  },
+  {
+    name: "make_title_card",
+    description:
+      "Render an animated title/end card (letters fade in one by one on a soft dark gradient) as a clip with silent audio, saved in clips/. Lines: text, y, size, weight light|regular|bold, spacing, t_in, stagger, fade, drift, color, or {rule:{y,w,t_in}} for the gold accent line.",
+    schema: {
+      ...projectArg,
+      out_name: z.string().describe("e.g. 001_title.mov"),
+      duration_s: z.number().default(7),
+      lines: z.array(z.record(z.string(), z.unknown())),
+    },
+    run: async (a) => {
+      const { writeFile, mkdir } = await import("node:fs/promises");
+      const out = insideProject(a.project_dir as string, "clips", a.out_name as string);
+      const spec = insideProject(a.project_dir as string, "analysis", `title_${a.out_name}.json`);
+      await mkdir(insideProject(a.project_dir as string, "analysis"), { recursive: true });
+      await writeFile(spec, JSON.stringify({ lines: a.lines }));
+      return frameflow(["title-card", spec, "--out", out, "--dur", String(a.duration_s)]);
+    },
+  },
+  {
+    name: "qa_export",
+    description:
+      "Check a delivered file by measurement (decodes cleanly, resolution, length, audio/video sync, loudness, true-peak headroom) and write a contact sheet of the first/last frames and every join in qa/. Look at the sheet; a clean number is not the same as a clean picture.",
+    schema: {
+      ...projectArg,
+      file: z.string().describe("Export path (inside the project exports/)"),
+      joins: z.array(z.number()).default([]).describe("Timeline seconds where clips join"),
+    },
+    run: async (a) => {
+      const { mkdir } = await import("node:fs/promises");
+      await mkdir(insideProject(a.project_dir as string, "qa"), { recursive: true });
+      const sheet = insideProject(a.project_dir as string, "qa", "qa_sheet.png");
+      const v = await frameflow(["validate-export", a.file as string]);
+      const s = await frameflow(["qa-sheet", a.file as string, "--out", sheet, "--joins", (a.joins as number[]).join(",")]);
+      return { validation: v, sheet: s };
     },
   },
 
@@ -394,8 +513,9 @@ export const tools: ToolDef[] = [
     description: "Render preview.mp4 into previews/ — concat + baked cards + optional transitions + ducked music.",
     schema: {
       ...projectArg,
-      transition: z.enum(["none", "fade"]).default("none"),
+      transition: transitionArg,
       music: z.string().optional(),
+      xfade_dur: xfadeArg,
       music_vol: z.number().default(0.35),
       duck: z.boolean().default(true),
       cards_json: z.string().optional(),
@@ -405,6 +525,7 @@ export const tools: ToolDef[] = [
     run: (a) => {
       const args = ["render", a.project_dir as string,
         "--transition", a.transition as string,
+        "--xfade-dur", String(a.xfade_dur),
         "--music-vol", String(a.music_vol)];
       if (a.music) args.push("--music", a.music as string);
       if (!a.duck) args.push("--no-duck");
@@ -435,8 +556,9 @@ export const tools: ToolDef[] = [
     schema: {
       ...projectArg,
       out_name: z.string().default("final.mp4"),
-      transition: z.enum(["none", "fade"]).default("none"),
+      transition: transitionArg,
       music: z.string().optional(),
+      xfade_dur: xfadeArg,
       music_vol: z.number().default(0.35),
       duck: z.boolean().default(true),
       cards_json: z.string().optional(),
@@ -453,6 +575,7 @@ export const tools: ToolDef[] = [
       }
       const args = ["render", a.project_dir as string,
         "--transition", a.transition as string,
+        "--xfade-dur", String(a.xfade_dur),
         "--music-vol", String(a.music_vol), "--out", out];
       if (a.music) args.push("--music", a.music as string);
       if (!a.duck) args.push("--no-duck");

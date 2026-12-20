@@ -6,3 +6,6 @@
 4. Ducking: drop under speech automatically (default) or constant level?
 5. How loud vs voice? (default ~0.35 pre-duck)
 6. Sound effects or muting any clip's audio?
+7. Mood in three words (e.g. warm, hopeful, reflective). Anything to avoid
+   ("not sad", "no vocals")? I'll offer 2-3 tracks to judge by ear, since I
+   can't hear them myself.
